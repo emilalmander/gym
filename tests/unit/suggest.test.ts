@@ -106,3 +106,27 @@ describe("passförslag", () => {
     expect(describePrescription({ slug: "x", sets: 2, reps: "30 s", rir: null, source: "bas" }, true)).toBe("2 × 30 s per sida");
   });
 });
+
+describe("rätt övning på rätt plats", () => {
+  it("MD+1 börjar med lätt cykel eller promenad, aldrig intervaller", () => {
+    expect(slugs({ ...base, type: "recovery" })[0]).toBe("latt-cykel");
+    expect(slugs({ ...base, type: "recovery", equipment: "kroppsvikt" })[0]).toBe("promenad-jogg");
+  });
+
+  it("passen börjar med en rörlighetsövning som uppvärmning", () => {
+    for (const type of ["main", "reload", "power", "activation"] as const) {
+      expect(slugs({ ...base, type })[0], type).toBe("varldens-basta-stretch");
+    }
+  });
+
+  it("enheten stämmer: minuter för minutövningar, sekunder för hållövningar", () => {
+    for (const type of ["main", "reload", "power", "activation", "recovery", "development", "match"] as const) {
+      for (const p of suggestSession({ ...base, type }).items) {
+        const e = getExercise(p.slug)!;
+        if (e.unit === "min") expect(p.reps, p.slug).toMatch(/min$/);
+        if (e.unit === "sek") expect(p.reps, p.slug).toMatch(/ s$|× 5 s$/);
+        if (e.unit === "reps") expect(p.reps, p.slug).not.toMatch(/min$|^\\d+ s$/);
+      }
+    }
+  });
+});

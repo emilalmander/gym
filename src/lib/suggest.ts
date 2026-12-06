@@ -46,14 +46,24 @@ export type Suggestion = {
   volumeFactor: number;
 };
 
-type Slot = { patterns: Pattern[]; sets: number; reps: string; rir: number | null; heavy?: boolean };
+type Slot = {
+  patterns: Pattern[];
+  sets: number;
+  reps: string;
+  rir: number | null;
+  heavy?: boolean;
+  /** Övningar som passar bäst i den här platsen, i tur och ordning. Annars väljs den mest utmanande. */
+  prefer?: string[];
+};
+
+const WARMUP = ["varldens-basta-stretch", "hoftrotation-9090"];
 
 /** Grundmall per passtyp (för van spelare). */
 const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: PreventionKey[] }> = {
   match: {
     minutes: 15,
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null },
+      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["hopp"], sets: 2, reps: "3", rir: null },
       { patterns: ["axel"], sets: 1, reps: "12", rir: null },
     ],
@@ -61,16 +71,16 @@ const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: Prev
   recovery: {
     minutes: 30,
     slots: [
-      { patterns: ["kondition"], sets: 1, reps: "15 min", rir: null },
-      { patterns: ["rorlighet"], sets: 2, reps: "5", rir: null },
-      { patterns: ["rorlighet"], sets: 2, reps: "5", rir: null },
-      { patterns: ["rorlighet"], sets: 1, reps: "5 min", rir: null },
+      { patterns: ["kondition"], sets: 1, reps: "15 min", rir: null, prefer: ["latt-cykel", "promenad-jogg"] },
+      { patterns: ["rorlighet"], sets: 2, reps: "5", rir: null, prefer: WARMUP },
+      { patterns: ["rorlighet"], sets: 2, reps: "5", rir: null, prefer: ["hoftrotation-9090", "brostrygg-rotation"] },
+      { patterns: ["rorlighet"], sets: 1, reps: "5 min", rir: null, prefer: ["skumrulle", "vadstretch-vagg"] },
     ],
   },
   activation: {
     minutes: 20,
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null },
+      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["hopp"], sets: 2, reps: "3", rir: null },
       { patterns: ["kast"], sets: 2, reps: "3", rir: null },
       { patterns: ["fotled"], sets: 1, reps: "30 s", rir: null },
@@ -80,7 +90,7 @@ const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: Prev
   power: {
     minutes: 40,
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null },
+      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["hopp"], sets: 4, reps: "3", rir: null },
       { patterns: ["kast"], sets: 3, reps: "5", rir: null },
       { patterns: ["snabblyft"], sets: 3, reps: "3–5", rir: 4, heavy: true },
@@ -90,7 +100,7 @@ const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: Prev
   reload: {
     minutes: 45,
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null },
+      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["enben"], sets: 3, reps: "6–8", rir: 3 },
       { patterns: ["press"], sets: 3, reps: "8", rir: 3 },
       { patterns: ["drag"], sets: 3, reps: "8", rir: 3 },
@@ -100,7 +110,7 @@ const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: Prev
   main: {
     minutes: 60,
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null },
+      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["knaboj"], sets: 4, reps: "4–6", rir: 2, heavy: true },
       { patterns: ["hoft"], sets: 3, reps: "5–6", rir: 2, heavy: true },
       { patterns: ["press"], sets: 3, reps: "5–8", rir: 2 },
@@ -112,7 +122,7 @@ const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: Prev
   development: {
     minutes: 60,
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null },
+      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["hopp"], sets: 3, reps: "3", rir: null },
       { patterns: ["knaboj"], sets: 4, reps: "5–6", rir: 2, heavy: true },
       { patterns: ["enben"], sets: 3, reps: "6–8", rir: 2 },
@@ -164,6 +174,15 @@ function best(list: Exercise[]): Exercise | undefined {
 }
 const rank = (e: Equipment) => ({ kroppsvikt: 0, hemma: 1, gym: 2 })[e];
 
+/** Anpassar ordinationen efter övningens enhet (reps, sekunder eller minuter). */
+function repsFor(e: Exercise, wanted: string): string {
+  const isMin = wanted.endsWith("min");
+  const isSec = wanted.endsWith(" s");
+  if (e.unit === "min") return isMin ? wanted : "5 min";
+  if (e.unit === "sek") return isSec ? wanted : "30 s";
+  return isMin || isSec ? "8" : wanted;
+}
+
 /** Övningar i ett skadeförebyggande block för en viss nivå. */
 export function blockPrescriptions(key: PreventionKey, maxLevel: Level, equipment: Equipment): Prescription[] {
   return getBlock(key)
@@ -206,10 +225,12 @@ export function suggestSession(input: SuggestInput): Suggestion {
   const add = (slot: Slot, source: Prescription["source"]) => {
     const s = beginner ? beginnerize(slot) : slot;
     const patterns = noHeavyLower && s.patterns.some((p) => LOWER_BODY.includes(p)) ? (["press", "drag", "bal"] as Pattern[]) : s.patterns;
-    const pick = best(candidates(patterns, input.equipment, maxLevel, { bodyweightOnly, noHeavyLower, used }));
+    const list = candidates(patterns, input.equipment, maxLevel, { bodyweightOnly, noHeavyLower, used });
+    const preferred = (s.prefer ?? []).map((slug) => list.find((e) => e.slug === slug)).find(Boolean);
+    const pick = preferred ?? best(list);
     if (!pick) return;
     used.add(pick.slug);
-    const reps = pick.unit === "sek" && !s.reps.endsWith("s") ? "30 s" : pick.unit === "min" && !s.reps.endsWith("min") ? "5 min" : s.reps;
+    const reps = repsFor(pick, s.reps);
     items.push({ slug: pick.slug, sets: scaleSets(s.sets, factor), reps, rir: s.rir === null ? null : s.rir + (lowCount > 0 ? 1 : 0), source });
   };
 

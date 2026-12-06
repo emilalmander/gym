@@ -44,3 +44,5 @@ next-env.d.ts
 # Testartefakter
 e2e-fel-*.png
 /test-results
+/demo/dist
+/.scratch

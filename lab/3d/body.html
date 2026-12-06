@@ -1,0 +1,54 @@
+<div class="scene" aria-hidden="true"></div>
+<div class="wrap">
+  <aside class="aside">
+    <h1>3D-<span>labbet</span></h1>
+    <p>Ett test av hur övningar kan visas i appen. Gubben är inte en färdig 3D-modell, den byggs av leder i koden. Varje övning är bara några ledvinklar, så det går snabbt att fylla på banken.</p>
+    <p>Dra i bilden för att vrida, nyp eller scrolla för att zooma. Röda delar visar vilka muskler som jobbar.</p>
+    <p>Fliken Video och Bild provar idén att lägga en egen film eller bild per övning. Filen du väljer stannar i din webbläsare.</p>
+    <small>Fristående testmiljö, inte kopplad till appen.</small>
+  </aside>
+  <div class="phone">
+    <header class="top"><span class="logo">Gameplan <b>Gym</b></span><span class="badge">3D-labb</span></header>
+    <main>
+      <div class="tabs" role="tablist">
+        <button data-tab="3d" role="tab">3D</button>
+        <button data-tab="video" role="tab">Video</button>
+        <button data-tab="bild" role="tab">Bild</button>
+      </div>
+      <div id="pane-3d">
+        <div id="stage">
+          <div class="views">
+            <div><button class="pill" data-view="snett">Snett</button><button class="pill" data-view="sida">Sida</button><button class="pill" data-view="fram">Fram</button></div>
+            <div><button class="pill" id="muscles" aria-pressed="true">Muskler</button></div>
+          </div>
+        </div>
+        <div class="ctrl">
+          <button class="round" id="play" aria-label="Pausa"></button>
+          <input type="range" id="scrub" min="0" max="999" value="0" aria-label="Spola i rörelsen">
+          <button class="ghost" id="speed" aria-label="Hastighet">1×</button>
+        </div>
+      </div>
+      <div id="pane-media" hidden>
+        <div class="media">
+          <div id="media-video" hidden></div>
+          <div id="media-image" hidden></div>
+          <strong>Egen <span id="media-kind">video</span></strong>
+          Här kan varje övning få en film eller bild, till exempel från tränaren. Välj en fil för att se hur det skulle se ut.
+          <br><label>Välj fil<input type="file" id="media-file"></label>
+        </div>
+      </div>
+      <h2 id="ex-name"></h2>
+      <div class="meta" id="ex-meta"></div>
+      <div class="card"><p id="ex-instr"></p></div>
+      <h3>Jobbar mest</h3>
+      <div id="ex-muscles"></div>
+      <h3>Vanliga fel</h3>
+      <div class="card"><ul id="ex-mistakes"></ul></div>
+      <h3>Varför</h3>
+      <p class="why" id="ex-why"></p>
+      <h3>Övningar med 3D</h3>
+      <div class="picker" id="picker"></div>
+      <details><summary id="missing-count"></summary><ul id="missing"></ul></details>
+    </main>
+  </div>
+</div>

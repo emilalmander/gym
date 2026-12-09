@@ -1,0 +1,115 @@
+# GAMEPLAN GYM – arkitektur
+
+## Översikt
+
+```
+Webbläsare (mobil först, PWA)
+   │  Server Components + Server Actions (inget eget API)
+   ▼
+Next.js 16 på Vercel (arn1) ── src/proxy.ts förnyar sessionen, skickar utloggade till /logga-in
+   │  @supabase/ssr – alltid med användarens egen session
+   ▼
+Supabase (Stockholm): Postgres + Auth
+   └─ Row Level Security på varje tabell (bara ägaren)
+```
+
+| Val | Varför |
+|---|---|
+| Next.js 16, App Router | Server Components läser data direkt, Server Actions för all skrivning. Allt är personligt och renderas per request. `proxy.ts` ersätter middleware. |
+| TypeScript + Zod | Typer från databasen (`npm run db:types`) och validering av all indata i varje Server Action. |
+| Tailwind CSS 4 | Tokens i `src/app/globals.css`, komponenter i `src/components/ui.tsx`. |
+| Supabase | Postgres med RLS och inbyggd inloggning. Ingen service-nyckel i appen. |
+
+## Kodstruktur
+
+```
+src/
+├── app/
+│   ├── page.tsx              Startsida för utloggade
+│   ├── (auth)/               Logga in, skapa konto, glömt lösenord (förklarar SQL-återställning)
+│   ├── kom-igang/            Profil första gången
+│   ├── om-dina-data/         Klartext om datan
+│   └── (app)/                Inloggad app med bottenmeny
+│       ├── idag/             Dagens MD-dag, mående, passförslag, starta pass
+│       ├── kalender/         Matcher, träningar, egna gympass
+│       ├── pass/[id]/        Loggning (klient med offlinekö) och sammanfattning av gjorda pass
+│       ├── utveckling/       Pass per vecka, kurva per övning, per MD-dag, historik
+│       ├── ovningar/         Övningsbank och skadeförebyggande block med källor
+│       ├── profil/           Profil, lag, export, nytt lösenord, radering
+│       └── tranare/          Tränarens grupper och spelarnas delade översikt
+├── components/               UI-komponenter
+├── content/ovningar/         Övningsbanken och blocken (typad, versionerad i kod)
+├── lib/
+│   ├── md.ts                 MD-modellen (rena funktioner)
+│   ├── suggest.ts            Passförslag (rena funktioner)
+│   ├── focus.ts              Fokus, positioner, vana
+│   ├── set-queue.ts          Offlinekön för set
+│   ├── actions/              Server Actions
+│   ├── data/                 Läsfunktioner (Data Access Layer)
+│   ├── auth.ts               Session och profil
+│   └── supabase/             Klienter för server och proxy
+└── proxy.ts
+supabase/migrations/          Schema, RLS och funktioner
+supabase/seed.sql             Testdata (bara lokalt)
+supabase/snippets/            SQL för tränarroll och nytt lösenord
+tests/unit/                   Enhetstester
+tests/rls/                    Integritetstester mot lokal databas
+scripts/e2e-smoke.mjs         Helhetstest i mobilvy
+demo/                         Klickbar demo (byggs till en HTML-fil)
+```
+
+## MD-modellen (`src/lib/md.ts`)
+
+`planDays(from, count, matches, fieldSessions)` ger en `MdDay` per dag med etikett, typ av pass,
+dagar till och från match och flaggor. Allt är rena funktioner utan databas, så modellen testas
+fullt ut i `tests/unit/md.test.ts`.
+
+1. Tiden delas i avsnitt: före första matchen, mellan två matcher, efter sista.
+2. Dagen efter match är `recovery`, eller `compensation` (extra tungt) om spelaren markerat att
+   hen spelade lite (vid dubbelmatch krävs det för alla matcher den dagen).
+3. Passdagar är lagets träningar och egna gympass. Finns inga: alla dagar mellan två matcher,
+   annars mån/tis/tor/fre.
+4. Från slutet: MD-1 priming, MD-2 explosivt. Från början (om det finns en förra match):
+   MD+1 tungt, MD+2 kraft. Pass i mitten heter MD+3 … och blir extrapass; vid 9+ dagar mellan
+   matcherna växlar de mellan tungt och kraft.
+5. Tuff planträning samma dag som ett tungt pass flaggar `avoidHeavyLowerBody`.
+
+`suggestSession()` i `src/lib/suggest.ts` väljer övningar ur banken efter passtyp, vana,
+utrustning, fokus, position (målvakter får ljumskblock), mående och valda block.
+
+## Loggning utan nät
+
+Klienten skapar setets id (UUID). Ett avbockat set läggs i en kö i `localStorage`
+(`src/lib/set-queue.ts`) och skickas med `saveSets()`, som gör upsert på id – samma set kan
+skickas flera gånger utan dubbletter. Kön skickas när sidan öppnas, vid `online`-händelsen och
+var tionde sekund. Avsluta passet kräver att kön är tom. Service workern cachar aldrig sidor med
+personlig data, bara statiska filer och en offlinesida.
+
+## Datamodell
+
+| Tabell | Innehåll |
+|---|---|
+| `profiles` | Roll, namn, födelseår, position, vana, utrustning, huvudfokus, högst tre kompletterande. Skapas av trigger, alltid som `player`. |
+| `matches` | Datum, motståndare, `played_little`. |
+| `field_sessions` | Lagets träningar (`team`, lätt/normal/tuff) och egna gympass (`gym`). |
+| `workouts` | Datum, MD-etikett, passtyp, status (högst ett pågående), ansträngning 1–10, anteckning. |
+| `workout_exercises` | Övning (slug), ordning, källa (bas, fokus, block), mål för set/reps/RIR. |
+| `workout_sets` | Klientens id, setnummer, vikt, reps, RIR. Unikt per övning och setnummer. |
+| `wellness_checks` | Sömn, ömhet, energi 1–5. En rad per dag. |
+| `groups`, `group_members` | Tränarens grupper och spelarens delningsval (`share_sessions`, `share_focus`). |
+
+Alla barn har sammansatta främmande nycklar `(id, user_id)` mot sin förälder.
+
+Funktioner (alla `revoke` för `public` och `anon`): `join_group`, `group_overview`
+(`security definer`, kontrollerar tränaren, returnerar bara det som delas),
+`is_group_coach`, `is_group_member`, `export_my_data`, `delete_my_account`.
+
+## Tester
+
+- `tests/unit` – MD-modellen, passförslag, övningsbanken (varje rörelse har kroppsviktsalternativ),
+  offlinekön.
+- `tests/rls` – 21 tester: utloggade når ingenting, isolering mellan spelare, främmande nycklar,
+  ingen egen tränarroll, tränaren läser inga tabeller, översikten innehåller inga hemligheter,
+  delningsval respekteras, export.
+- `scripts/e2e-smoke.mjs` – 15 steg i iPhone 13-vy från nytt konto till radering, inklusive
+  loggning utan nät och tränarens vy.

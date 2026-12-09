@@ -1,13 +1,14 @@
 import { EXPLOSIVT } from "./explosivt";
 import { PREVENTION_BLOCKS, SKADEFOREBYGGANDE, type PreventionKey } from "./skadeforebyggande";
 import { STYRKA } from "./styrka";
+import { STYRKA_MD1 } from "./styrka-md1";
 import { EQUIPMENT_RANK, type Category, type Equipment, type Exercise, type Level, type Pattern } from "./types";
 
 export * from "./types";
 export { PREVENTION_BLOCKS, type PreventionKey, type PreventionBlock, type BlockItem } from "./skadeforebyggande";
 
 /** Hela övningsbanken. */
-export const EXERCISES: Exercise[] = [...STYRKA, ...EXPLOSIVT, ...SKADEFOREBYGGANDE];
+export const EXERCISES: Exercise[] = [...STYRKA, ...STYRKA_MD1, ...EXPLOSIVT, ...SKADEFOREBYGGANDE];
 
 const BY_SLUG = new Map(EXERCISES.map((e) => [e.slug, e]));
 
@@ -48,3 +49,4 @@ export function searchExercises(query: string, list: Exercise[] = EXERCISES): Ex
 }
 
 export type { Pattern };
+export { EXERCISE_TABS, getTab, inTab, type ExerciseTab, type TabKey } from "./flikar";

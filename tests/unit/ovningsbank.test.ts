@@ -25,11 +25,11 @@ describe("övningsbanken", () => {
     }
   });
 
-  it("varje rörelsemönster går att träna med bara kroppsvikt på nybörjarnivå, utom kast, snabba lyft och cykel", () => {
+  it("varje rörelsemönster går att träna med bara kroppsvikt på nybörjarnivå, utom kast, snabba lyft och komplexa övningar", () => {
     const patterns = new Set(EXERCISES.map((e) => e.pattern));
     for (const p of patterns) {
       const ok = EXERCISES.some((e) => e.pattern === p && e.needs === "kroppsvikt" && e.level === 1);
-      if (["snabblyft", "kast"].includes(p)) continue;
+      if (["snabblyft", "kast", "komplex"].includes(p)) continue;
       expect(ok, p).toBe(true);
     }
   });
@@ -40,4 +40,40 @@ describe("övningsbanken", () => {
     expect(alternativesFor("knaboj-skivstang", "gym", 3).map((e) => e.slug)).toContain("frontknaboj");
     expect(alternativesFor("finns-inte", "gym", 3)).toEqual([]);
   });
+});
+
+describe("flikar per passtyp", () => {
+  it("varje övning finns i minst en flik och alla inkluderade övningar finns", async () => {
+    const { EXERCISES, EXERCISE_TABS, inTab, getExercise } = await import("@/content/ovningar");
+    for (const e of EXERCISES) expect(EXERCISE_TABS.some((t) => inTab(t, e)), e.slug).toBe(true);
+    for (const t of EXERCISE_TABS) for (const s of [...(t.include ?? []), ...(t.exclude ?? [])]) expect(getExercise(s), s).toBeDefined();
+  });
+
+  it("passens förvalda övningar ligger under rätt flik", async () => {
+    const { EXERCISE_TABS, inTab, getExercise } = await import("@/content/ovningar");
+    const tab = (k: string) => EXERCISE_TABS.find((t) => t.key === k)!;
+    expect(inTab(tab("styrka"), getExercise("knaboj-skivstang")!)).toBe(true);
+    expect(inTab(tab("power"), getExercise("speed-clean")!)).toBe(true);
+    expect(inTab(tab("explosivt"), getExercise("trapbar-hopp")!)).toBe(true);
+    expect(inTab(tab("explosivt"), getExercise("mb-rotationskast")!)).toBe(true);
+    expect(inTab(tab("priming"), getExercise("bandassisterade-hopp")!)).toBe(true);
+  });
+
+  it("skolans MD+1-lista finns under Styrka, i fyra grupper", async () => {
+    const { EXERCISE_TABS, inTab, getExercise, EXERCISES } = await import("@/content/ovningar");
+    const styrka = EXERCISE_TABS.find((t) => t.key === "styrka")!;
+    expect(styrka.groups!.map((g) => g.name)).toEqual(["Ben", "Press", "Drag", "Komplex"]);
+    const school = ["knaboj-skivstang", "bulgarisk-utfallsboj", "utfall-bakat", "marklyft", "rumansk-marklyft-skivstang", "landmine-squat", "vadpress", "enbens-rdl",
+      "banpress", "militarpress-hantlar", "hantelpress-lutande", "landmine-press", "flyes", "armhavningar", "axellyft-hantlar", "pullover", "french-press", "triceps-push-down",
+      "hantelrodd", "latsdrag", "chins", "kabelrodd", "skivstangsrodd", "gorilla-row", "landmine-row", "facepull", "salrodd", "omvanda-flyes",
+      "staende-kabelrodd", "farmers-walk", "renegade-row", "turkish-get-up", "thrusters", "landmine-thrusters", "dra-slade", "dra-slade-sidled", "kb-high-pull-squat"];
+    for (const s of school) {
+      const e = getExercise(s);
+      expect(e, s).toBeDefined();
+      expect(inTab(styrka, e!), s).toBe(true);
+      expect(styrka.groups!.filter((g) => g.patterns.includes(e!.pattern)), s).toHaveLength(1);
+    }
+    expect(EXERCISES.filter((e) => inTab(styrka, e)).length).toBeGreaterThanOrEqual(school.length);
+  });
+
 });

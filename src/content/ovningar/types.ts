@@ -25,7 +25,9 @@ export type Pattern =
   | "landning"
   | "baksida"
   | "ljumske"
-  | "fotled";
+  | "fotled"
+  | "vad"
+  | "komplex";
 
 export type Exercise = {
   /** Unik och får aldrig ändras – sparas i spelarens pass. */
@@ -41,6 +43,8 @@ export type Exercise = {
   perSide?: boolean;
   /** Går att lägga på vikt (vikt loggas). */
   loadable: boolean;
+  /** Kompletterande övning: väljs inte automatiskt i passförslagen, men går att byta till. */
+  accessory?: boolean;
   /** Tung belastning på underkroppen – undviks samma dag som tuff planträning. */
   heavyLowerBody?: boolean;
   /** Kort instruktion, 1–2 meningar. */

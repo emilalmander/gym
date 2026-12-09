@@ -224,6 +224,7 @@ function candidates(patterns: Pattern[], equipment: Equipment, maxLevel: Level, 
       patterns.includes(e.pattern) &&
       canDo(e, opts.bodyweightOnly ? "kroppsvikt" : equipment, maxLevel) &&
       !(opts.noHeavyLower && e.heavyLowerBody) &&
+      !e.accessory &&
       !opts.used.has(e.slug),
   );
 }

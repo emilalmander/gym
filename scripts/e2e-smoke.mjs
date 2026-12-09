@@ -140,9 +140,13 @@ await check("avsluta passet", async () => {
   await page.getByRole("heading", { name: "Historik" }).waitFor();
 });
 
-await check("övningsbanken", async () => {
+await check("övningsbanken: flikar per passtyp", async () => {
   await page.goto(`${BASE}/ovningar`);
-  await page.getByRole("link", { name: /Axel/ }).first().click();
+  for (const g of ["Ben", "Press", "Drag", "Komplex"]) await page.getByRole("heading", { name: g, exact: true }).waitFor();
+  await page.getByRole("link", { name: /Explosivt/ }).click();
+  await page.getByText(/Medicinbollskast/).first().waitFor();
+  await page.getByRole("link", { name: /Skadeförebyggande/ }).click();
+  await page.getByRole("link", { name: /^Axel/ }).first().click();
   await page.getByRole("heading", { name: "Källor" }).waitFor();
 });
 

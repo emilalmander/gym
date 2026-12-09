@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "field_sessions": {
                   Row: {
-                    "created_at": string,"id": string,"intensity": string,"session_date": string,"user_id": string
+                    "created_at": string,"id": string,"intensity": string,"kind": string,"session_date": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"intensity"?: string,"session_date": string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"intensity"?: string,"kind"?: string,"session_date": string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"intensity"?: string,"session_date"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"intensity"?: string,"kind"?: string,"session_date"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -73,14 +73,14 @@ isOneToOne: false
                   ]
                 },"matches": {
                   Row: {
-                    "created_at": string,"id": string,"match_date": string,"opponent": string,"user_id": string
+                    "created_at": string,"id": string,"match_date": string,"opponent": string,"played_little": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"match_date": string,"opponent": string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"match_date": string,"opponent": string,"played_little"?: boolean,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"match_date"?: string,"opponent"?: string,"user_id"?: string
+                    "created_at"?: string,"id"?: string,"match_date"?: string,"opponent"?: string,"played_little"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     

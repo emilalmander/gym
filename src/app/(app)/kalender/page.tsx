@@ -46,7 +46,12 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
         const week = days.slice(w * 7, w * 7 + 7);
         return (
           <section key={w}>
-            <SectionTitle>Vecka {isoWeekNumber(week[0].date)}</SectionTitle>
+            <SectionTitle>
+              Vecka {isoWeekNumber(week[0].date)}{" "}
+              <span className="font-sans text-sm font-normal normal-case tracking-normal text-faint">
+                {formatDate(week[0].date)} – {formatDate(week[6].date)}
+              </span>
+            </SectionTitle>
             <Card className="!p-0">
               <ul className="divide-y divide-line">
                 {week.map((d, i) => {
@@ -57,7 +62,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/kalende
                       <Link href={d.date === today ? "/idag" : `/idag?dag=${d.date}`} className="flex w-[92px] shrink-0 items-start gap-2">
                         <span className="w-9">
                           <span className="block text-[11px] font-semibold uppercase text-faint">{WD[i]}</span>
-                          <span className={cx("block font-bold", d.date === today && "text-red")}>{formatDate(d.date)}</span>
+                          <span className={cx("block text-lg font-bold leading-tight", d.date === today && "text-red")}>{Number(d.date.slice(8))}</span>
                         </span>
                         <MdBadge label={d.label} type={d.type} />
                       </Link>

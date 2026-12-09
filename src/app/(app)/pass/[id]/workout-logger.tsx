@@ -69,16 +69,6 @@ export function WorkoutLogger({
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
   const flushing = useRef(false);
 
-  // Hämta osparade set från förra gången sidan var öppen (t.ex. utan nät).
-  useEffect(() => {
-    const q = readQueue(localStorage, workout.id);
-    setPending(q.length);
-    if (q.length) setRows(initialRows(exercises, q));
-    setOnline(navigator.onLine);
-    // Körs bara när sidan öppnas.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const flush = useCallback(async () => {
     if (flushing.current) return;
     flushing.current = true;
@@ -116,7 +106,14 @@ export function WorkoutLogger({
   }, [workout.id]);
 
   useEffect(() => {
-    void flush();
+    // Hämta osparade set från förra gången sidan var öppen (t.ex. utan nät) och skicka dem.
+    const start = window.setTimeout(() => {
+      const q = readQueue(localStorage, workout.id);
+      setPending(q.length);
+      if (q.length) setRows(initialRows(exercises, q));
+      setOnline(navigator.onLine);
+      void flush();
+    }, 0);
     const onOnline = () => void flush();
     const onOffline = () => setOnline(false);
     window.addEventListener("online", onOnline);
@@ -127,8 +124,11 @@ export function WorkoutLogger({
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      window.clearTimeout(start);
       window.clearInterval(timer);
     };
+    // exercises ändras bara när sidan laddas om.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flush, workout.id]);
 
   function push(op: QueueOp) {

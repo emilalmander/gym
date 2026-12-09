@@ -5,6 +5,7 @@ import {
   countDoneWorkouts,
   getActiveWorkout,
   getCalendar,
+  getRecentRpe,
   getWellness,
   getWorkoutsOn,
   toMdInput,
@@ -25,12 +26,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/idag">) {
   const date = typeof dag === "string" && ISO.test(dag) ? dag : today;
   const monday = weekStartISO(date);
 
-  const [{ matches, field }, wellness, done, onDate, active] = await Promise.all([
+  const [{ matches, field }, wellness, done, onDate, active, recentRpe] = await Promise.all([
     getCalendar(monday, addDays(monday, 6)),
     getWellness(date),
     countDoneWorkouts(),
     getWorkoutsOn(date),
     getActiveWorkout(),
+    getRecentRpe(date),
   ]);
   const input = toMdInput(matches, field);
   const week = planDays(monday, 7, input.matches, input.field);
@@ -47,6 +49,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/idag">) {
       profile={trainingProfile(profile)}
       wellness={wellness}
       completedWorkouts={done}
+      recentRpe={recentRpe}
       doneToday={onDate.filter((w) => w.status === "done").length}
       activeWorkoutId={active?.id ?? null}
       afterMatch={

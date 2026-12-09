@@ -22,6 +22,12 @@ export type SuggestInput = {
   completedWorkouts?: number;
   /** Skadeförebyggande block som spelaren själv lagt till. */
   extraBlocks?: PreventionKey[];
+  /** Handbollsträning samma dag (räknas in i den totala belastningen). */
+  field?: "light" | "normal" | "hard" | null;
+  /** Täta matcher: färre än fyra passdagar mellan matcherna. */
+  compressed?: boolean;
+  /** Ansträngning (1–10) i senaste passet de senaste två dagarna. */
+  recentRpe?: number | null;
 };
 
 export type Prescription = {
@@ -168,6 +174,40 @@ export function volumeFactorFor(w: Wellness | null | undefined): number {
   return low === 0 ? 1 : low === 1 ? 0.75 : 0.5;
 }
 
+/** Pass där färre set ger mindre trötthet. Priming och explosivt är redan korta och prioriteras. */
+const VOLUME_TYPES: DayType[] = ["heavy", "compensation", "power", "extra"];
+
+/** Kvalitet före antal: gäller alla riktiga gympass. */
+export const QUALITY_TIP = "Kvalitet före antal: avsluta serien när farten eller tekniken sjunker.";
+
+/**
+ * Total belastning: mående, handbollsträning samma dag, täta matcher och
+ * hur tungt senaste passet kändes. Faktorerna multipliceras, men aldrig
+ * under hälften av passet.
+ */
+export function loadAdjustments(input: Pick<SuggestInput, "type" | "wellness" | "field" | "compressed" | "recentRpe">): { factor: number; notes: string[] } {
+  const notes: string[] = [];
+  let factor = volumeFactorFor(input.wellness);
+  const low = lowWellnessCount(input.wellness);
+  if (low >= 2) notes.push("Du verkar trött idag. Färre set och fler reps kvar än vanligt.");
+  else if (low === 1) notes.push("Lite färre set idag utifrån hur du mår.");
+
+  const volume = VOLUME_TYPES.includes(input.type);
+  if (volume && input.field === "hard") {
+    factor *= 0.8;
+    notes.push("Tuff planträning idag räknas in: färre set i gymmet.");
+  }
+  if (input.compressed && volume) {
+    factor *= 0.75;
+    notes.push("Täta matcher: mindre volym. Fart och kvalitet går före.");
+  }
+  if (volume && input.recentRpe && input.recentRpe >= 9) {
+    factor *= 0.85;
+    notes.push("Förra passet var mycket tungt. Lite färre set idag.");
+  }
+  return { factor: Math.max(0.5, Math.round(factor * 100) / 100), notes };
+}
+
 function scaleSets(sets: number, factor: number): number {
   return Math.max(1, Math.round(sets * factor));
 }
@@ -221,14 +261,13 @@ export function suggestSession(input: SuggestInput): Suggestion {
   const maxLevel = maxLevelFor(input.experience);
   const beginner = input.experience === "beginner";
   const bodyweightOnly = beginner && (input.completedWorkouts ?? 0) < 6;
-  const factor = volumeFactorFor(input.wellness);
+  const load = loadAdjustments(input);
+  const factor = load.factor;
   const lowCount = lowWellnessCount(input.wellness);
-
-  if (lowCount >= 2) notes.push("Du verkar trött idag. Färre set och fler reps kvar än vanligt.");
-  else if (lowCount === 1) notes.push("Lite färre set idag utifrån hur du mår.");
+  notes.push(...load.notes);
 
   const noHeavyLower = Boolean(input.avoidHeavyLowerBody);
-  if (noHeavyLower) notes.push("Tuff planträning idag: ingen tung underkropp.");
+  if (noHeavyLower) notes.push("Ingen tung underkropp samma dag som en tuff planträning.");
   if (bodyweightOnly && template.slots.length) notes.push("Teknik först: kroppsvikt de första passen, sedan ökar vi gradvis.");
 
   const used = new Set<string>();
@@ -261,7 +300,7 @@ export function suggestSession(input: SuggestInput): Suggestion {
 
   // Fokus: en extra övning på tunga pass, kraftpass och extrapass.
   const focusList = [input.mainFocus, ...(input.complements ?? [])].filter(Boolean) as FocusKey[];
-  if (template.focus && input.mainFocus) {
+  if (template.focus && input.mainFocus && !input.compressed) {
     const f = FOCUS[input.mainFocus];
     const explosive = f.patterns.some((p) => p === "hopp" || p === "kast");
     if (f.patterns.length)
@@ -281,7 +320,7 @@ export function suggestSession(input: SuggestInput): Suggestion {
   const blocks = new Set<PreventionKey>();
   if (type === "power" || type === "extra") {
     for (const b of template.blocks ?? []) blocks.add(b);
-    for (const f of focusList) if (FOCUS[f].block) blocks.add(FOCUS[f].block!);
+    if (!input.compressed) for (const f of focusList) if (FOCUS[f].block) blocks.add(FOCUS[f].block!);
     if (input.position === "MV") blocks.add("ljumske");
     if (type === "extra" && blocks.size === 0) {
       blocks.add("axel");
@@ -298,7 +337,8 @@ export function suggestSession(input: SuggestInput): Suggestion {
   }
 
   const minutes = template.minutes ? Math.round(template.minutes * (factor < 1 ? 0.85 : 1) + blocks.size * 5) : 0;
-  return { type, minutes, items, notes, tips: template.tips ?? [], volumeFactor: factor };
+  const tips = [...(template.tips ?? []), ...(template.slots.length && type !== "recovery" && type !== "match" ? [QUALITY_TIP] : [])];
+  return { type, minutes, items, notes, tips, volumeFactor: factor };
 }
 
 /** "3 × 6–8 · 2 reps kvar" */

@@ -156,3 +156,17 @@ export async function getProgress(weeks = 12) {
 
   return { history, series, perWeek, perMd };
 }
+
+/** Högsta ansträngningen (1–10) i gjorda pass de två dagarna före `date`. */
+export async function getRecentRpe(date: string): Promise<number | null> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("workouts")
+    .select("session_rpe")
+    .eq("status", "done")
+    .gte("workout_date", addDays(date, -2))
+    .lt("workout_date", date)
+    .not("session_rpe", "is", null);
+  const values = (data ?? []).map((w) => w.session_rpe ?? 0);
+  return values.length ? Math.max(...values) : null;
+}

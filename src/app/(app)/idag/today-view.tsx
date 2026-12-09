@@ -12,7 +12,7 @@ import { clearWellness, saveWellness, startWorkout } from "@/lib/actions/workout
 import { formatDate } from "@/lib/dates";
 import { maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
 import { DAY_TYPES, dayPurpose, type MdDay } from "@/lib/md";
-import { describePrescription, suggestSession, type Wellness } from "@/lib/suggest";
+import { describePrescription, QUALITY_TIP, suggestSession, type Wellness } from "@/lib/suggest";
 
 const WD = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
 const INTENSITY = { light: "lätt", normal: "normal", hard: "tuff" } as const;
@@ -24,6 +24,7 @@ type Props = {
   profile: { experience: ExperienceKey; equipment: Equipment; mainFocus: FocusKey | null; complements: FocusKey[]; position: string | null };
   wellness: Wellness | null;
   completedWorkouts: number;
+  recentRpe: number | null;
   doneToday: number;
   activeWorkoutId: string | null;
   afterMatch: { ids: string[]; playedLittle: boolean } | null;
@@ -52,8 +53,11 @@ export function TodayView(props: Props) {
         wellness: complete,
         completedWorkouts: props.completedWorkouts,
         extraBlocks: blocks,
+        field: day.field,
+        compressed: day.compressed,
+        recentRpe: props.recentRpe,
       }),
-    [day, profile, complete, props.completedWorkouts, blocks],
+    [day, profile, complete, props.completedWorkouts, props.recentRpe, blocks],
   );
   const items = suggestion.items.map((p, i) => (swaps[i] ? { ...p, slug: swaps[i] } : p));
   const isToday = day.date === props.today;
@@ -104,7 +108,7 @@ export function TodayView(props: Props) {
           {DAY_TYPES[day.type].name}
         </p>
         <p className="mt-1 text-[15px] text-muted">{dayPurpose(day)}</p>
-        {[...suggestion.notes, ...suggestion.tips].map((n) => (
+        {[...suggestion.notes, ...suggestion.tips.filter((t) => t !== QUALITY_TIP)].map((n) => (
           <p key={n} className="mt-3 rounded-2xl border border-amber/30 bg-amber-soft px-3.5 py-2.5 text-sm text-amber">
             {n}
           </p>

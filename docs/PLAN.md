@@ -8,6 +8,11 @@ integritetsprinciper, men i **rött och svart**.
 Styrke- och fysträningen fördelas på flera korta, täta pass mellan matcherna i stället för på få långa.
 Korta pass kan ändå vara tunga. **MD+1, MD+2, MD-2 och MD-1 räknar gympass, inte kalenderdagar.**
 
+**Viktig skillnad:** microdosing är den övergripande strategin. MD+1, MD+2, MD-2 och MD-1 är de fyra
+huvudkategorierna i just den här tillämpningen. Det är inte ett fast veckoschema: systemet styrs av
+matcherna, är flexibelt och anpassas till varje spelare. Det finns därför ingen veckomall i koden,
+bara matcher, passdagar och spelarens egen belastning.
+
 | Etikett | Pass | Längd | Innehåll |
 |---|---|---|---|
 | MD | Matchdag | – | Inget gympass. Uppvärmningen räknas som träning (hopp/landning, aktivering, axel, fotled) |
@@ -30,14 +35,33 @@ Så räknas passen:
    3 = MD+1, MD-2 och MD-1.
 5. **Spelade lite:** spelaren markerar det på matchen. Dagen efter blir då ett extra tungt pass i stället för vila.
 6. **Tuff planträning** samma dag som ett tungt pass: förslaget undviker tung underkropp.
-7. **Testning, uppvärmning och supersets:** submaximala tester tips i tunga pass (syns i Utveckling),
+7. **Alla fyra passtyper behöver inte finnas i varje cykel** (princip 9). Med få passdagar faller MD+1 och MD+2 bort först.
+8. **Testning, uppvärmning och supersets:** submaximala tester tips i tunga pass (syns i Utveckling),
    matchdagens uppvärmning är ett eget förslag, och press/drag i tunga pass görs som superset.
 
 ## 2. Passförslag (`src/lib/suggest.ts`, ren funktion)
 
-In: passtyp, fokus (1 huvud + högst 3 kompletterande), vana, utrustning, position, flaggor, mående.
+In: passtyp, fokus (1 huvud + högst 3 kompletterande), vana, utrustning, position, flaggor, mående,
+dagens planträning, täta matcher och ansträngningen i senaste passet.
 Ut: övningar med set, reps och ansträngning (RIR = reps kvar). Nybörjare får bara nivå 1-övningar,
-kroppsvikt/lätt belastning och fler reps kvar. Måendet (sömn, ömhet, energi 1–5) kan sänka volymen.
+kroppsvikt/lätt belastning och fler reps kvar.
+
+**Individuell belastning (princip 6–10, `loadAdjustments`).** Volymen (antal set) i tunga pass,
+extra tunga pass, kraftpass och extrapass sänks av:
+
+| Belastning | Effekt |
+|---|---|
+| Mående: ett lågt svar / två eller fler | × 0,75 / × 0,5 och en rep mer kvar |
+| 6. Speltid | Spelade lite: extra tungt pass dagen efter matchen i stället för vila |
+| 6. Förra passet kändes 9–10 av 10 (senaste två dagarna) | × 0,85 |
+| 7. Tuff handbollsträning samma dag | × 0,8 och ingen tung underkropp |
+| 10. Täta matcher (färre än fyra passdagar mellan två matcher) | × 0,75, inget extra fokusövning och inga fokusblock – fart och kvalitet går före |
+
+Faktorerna multipliceras men går aldrig under 0,5. Priming (MD-1) och explosivt (MD-2) är redan korta
+och behåller sin volym: inför match prioriteras de.
+
+**8. Kvalitet före antal.** Loggningen visar "avsluta serien när farten eller tekniken sjunker". Antal set
+och reps är mål, inte krav – det spelaren faktiskt gör är det som sparas.
 
 ## 3. Datamodell (Supabase, RLS på allt)
 
@@ -83,7 +107,9 @@ på funktioner.
 - **Vana:** nybörjare, van, mycket van.
 - **Passdagar = planträningar + egna gympass.** Utan inlagd träning räknas alla dagar mellan två matcher.
 - **Pass utöver de fyra** (MD+3 …) blir korta extrapass. Vid minst 9 dagar mellan matcherna varvas tungt och kraft.
-- **"Spelade lite"** sätts per match av spelaren själv och är privat.
+- **"Spelade lite"** sätts per match av spelaren själv och är privat. Speltid i minuter sparas inte.
+- **Belastningen** mäts med det som redan finns: planträningens intensitet, ansträngningen efter passet
+  (1–10), mående och täta matcher. Inga nya frågor till spelaren.
 - **Planträningens intensitet** anges av spelaren (lätt/normal/tuff). Bara "tuff" påverkar förslaget.
 - **Matchtid** sparas inte, bara datum. En match räknas till den dag den spelas (svensk tid).
 - **Mående sparas en gång per dag** och används bara för att sänka volymen.

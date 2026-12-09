@@ -168,6 +168,8 @@ function App() {
         wellness: w,
         completedWorkouts: 12 + done.length,
         extraBlocks: blocks,
+        field: day.field,
+        compressed: day.compressed,
       }),
     [day, profile, w, done.length, blocks],
   );

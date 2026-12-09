@@ -10,7 +10,7 @@ import { addBlockToWorkout, deleteSet, deleteWorkout, finishWorkout, saveSets, s
 import { maxLevelFor, type ExperienceKey } from "@/lib/focus";
 import type { DayType } from "@/lib/md";
 import { enqueue, firstNumber, newId, parseNumber, readQueue, settle, writeQueue, type QueueOp } from "@/lib/set-queue";
-import { describePrescription } from "@/lib/suggest";
+import { describePrescription, QUALITY_TIP } from "@/lib/suggest";
 
 type SavedSet = { id: string; set_index: number; weight_kg: number | null; reps: number | null; rir: number | null };
 type ExerciseIn = {
@@ -195,6 +195,7 @@ export function WorkoutLogger({
         <MdBadge label={workout.md_label} type={workout.day_type} big />
         Passet
       </h1>
+      <p className="mt-3 text-sm text-muted">{QUALITY_TIP}</p>
 
       <div className="mt-6 grid gap-3">
         {exercises.map((ex) => {

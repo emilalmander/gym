@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getExercise } from "@/content/ovningar";
 import type { DayType } from "@/lib/md";
-import { describePrescription, suggestSession, volumeFactorFor, type SuggestInput } from "@/lib/suggest";
+import { describePrescription, loadAdjustments, QUALITY_TIP, suggestSession, volumeFactorFor, type SuggestInput } from "@/lib/suggest";
 
 const base: SuggestInput = { type: "heavy", experience: "intermediate", equipment: "gym", completedWorkouts: 20 };
 const slugs = (i: SuggestInput) => suggestSession(i).items.map((p) => p.slug);
@@ -154,5 +154,52 @@ describe("anpassning till spelaren", () => {
   it("beskriver ordinationen kort", () => {
     expect(describePrescription({ slug: "x", sets: 3, reps: "6–8", rir: 2, source: "bas" })).toBe("3 × 6–8 · 2 reps kvar");
     expect(describePrescription({ slug: "x", sets: 2, reps: "30 s", rir: null, source: "bas" }, true)).toBe("2 × 30 s per sida");
+  });
+});
+
+describe("individuell belastning (princip 6–10)", () => {
+  const sets = (i: SuggestInput) => suggestSession(i).items.filter((p) => p.source === "bas").reduce((n, p) => n + p.sets, 0);
+
+  it("tuff handbollsträning samma dag räknas in och ger färre set", () => {
+    expect(sets({ ...base, field: "hard" })).toBeLessThan(sets(base));
+    expect(suggestSession({ ...base, field: "hard" }).notes.join(" ")).toContain("planträning");
+    // Normal planträning ändrar inget.
+    expect(sets({ ...base, field: "normal" })).toBe(sets(base));
+  });
+
+  it("täta matcher: mindre volym, inget extra fokus eller fokusblock", () => {
+    const input: SuggestInput = { ...base, type: "power", mainFocus: "underkropp", complements: ["axelstabilitet"] };
+    const normal = suggestSession(input);
+    const tight = suggestSession({ ...input, compressed: true });
+    expect(sets({ ...input, compressed: true })).toBeLessThan(sets(input));
+    expect(normal.items.some((p) => p.source === "fokus")).toBe(true);
+    expect(tight.items.some((p) => p.source === "fokus")).toBe(false);
+    expect(normal.items.some((p) => p.source === "axel")).toBe(true);
+    expect(tight.items.some((p) => p.source === "axel")).toBe(false);
+    expect(tight.notes.join(" ")).toContain("Täta matcher");
+  });
+
+  it("priming och explosivt behåller sin volym även vid täta matcher och tuff träning", () => {
+    for (const type of ["priming", "explosive"] as const) {
+      expect(sets({ ...base, type, compressed: true, field: "hard" })).toBe(sets({ ...base, type }));
+    }
+  });
+
+  it("ett mycket tungt förra pass ger lite färre set", () => {
+    expect(loadAdjustments({ type: "heavy", recentRpe: 9 }).factor).toBe(0.85);
+    expect(loadAdjustments({ type: "heavy", recentRpe: 7 }).factor).toBe(1);
+  });
+
+  it("aldrig under halva passet, hur mycket som än staplas", () => {
+    const f = loadAdjustments({ type: "heavy", wellness: { sleep: 1, energy: 1, soreness: 5 }, field: "hard", compressed: true, recentRpe: 10 });
+    expect(f.factor).toBe(0.5);
+    expect(f.notes).toHaveLength(4);
+  });
+
+  it("kvalitet före antal står som tips i alla riktiga gympass", () => {
+    for (const type of ["heavy", "compensation", "power", "extra", "explosive", "priming"] as const) {
+      expect(suggestSession({ ...base, type }).tips).toContain(QUALITY_TIP);
+    }
+    expect(suggestSession({ ...base, type: "match" }).tips).not.toContain(QUALITY_TIP);
   });
 });

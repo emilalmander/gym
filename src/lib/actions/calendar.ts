@@ -72,8 +72,9 @@ export async function deleteFieldSession(formData: FormData) {
 /** Spelade lite eller inte alls: dagen efter blir ett extra tungt pass. */
 export async function setPlayedLittle(formData: FormData) {
   const { supabase, userId } = await requireUser();
-  const id = z.uuid().parse(formData.get("id"));
+  // En dubbelmatch samma dag ändras tillsammans.
+  const ids = z.array(z.uuid()).min(1).max(5).parse(formData.getAll("id"));
   const value = formData.get("value") === "1";
-  await supabase.from("matches").update({ played_little: value }).eq("id", id).eq("user_id", userId);
+  await supabase.from("matches").update({ played_little: value }).in("id", ids).eq("user_id", userId);
   refresh();
 }

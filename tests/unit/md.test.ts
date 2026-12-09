@@ -3,111 +3,116 @@ import { mdForDate, mdSortKey, planDays, planWeek, type FieldInput, type MatchIn
 
 // Januari 2027: måndag 4, lördag 9, lördag 16 osv.
 const MON = "2027-01-04";
-const m = (date: string, opponent = "Motstånd"): MatchInput => ({ date, opponent });
-const summary = (days: ReturnType<typeof planWeek>) => days.map((d) => `${d.label}:${d.type}`);
+const m = (date: string, opponent = "Motstånd", playedLittle = false): MatchInput => ({ date, opponent, playedLittle });
+const team = (...dates: string[]): FieldInput[] => dates.map((date) => ({ date, intensity: "normal", kind: "team" }));
+const summary = (days: { label: string; type: string }[]) => days.map((d) => `${d.label || "–"}:${d.type}`);
+
+// Laget tränar mån, tis, tor och fre.
+const TEAM_WEEK = team("2027-01-04", "2027-01-05", "2027-01-07", "2027-01-08", "2027-01-11", "2027-01-12", "2027-01-14", "2027-01-15");
+const SATURDAYS = [m("2027-01-02"), m("2027-01-09"), m("2027-01-16")];
 
 describe("vanlig vecka med match på lördag", () => {
-  const matches = [m("2027-01-02"), m("2027-01-09"), m("2027-01-16")];
-
-  it("ger MD+1 … MD-1 och ett huvudpass", () => {
-    expect(summary(planWeek(MON, matches))).toEqual([
-      "MD+2:reload", // mån
-      "MD-4:main", // tis
-      "MD-3:reload", // ons – inte två tunga dagar i rad
-      "MD-2:power", // tor
-      "MD-1:activation", // fre
+  it("söndag vila, sedan MD+1, MD+2, MD-2, MD-1 på lagets träningsdagar", () => {
+    expect(summary(planWeek(MON, SATURDAYS, TEAM_WEEK))).toEqual([
+      "MD+1:heavy", // mån
+      "MD+2:power", // tis
+      "–:rest", // ons – ingen träning
+      "MD-2:explosive", // tor
+      "MD-1:priming", // fre
       "MD:match", // lör
-      "MD+1:recovery", // sön
+      "Vila:recovery", // sön
     ]);
   });
 
-  it("markerar dagen som lättades", () => {
-    const wed = planWeek(MON, matches)[2];
-    expect(wed.eased).toBe(true);
-    expect(wed.dNext).toBe(3);
-    expect(wed.dPrev).toBe(4);
+  it("MD-etiketterna räknar pass, inte kalenderdagar", () => {
+    // Laget tränar bara mån och tor: MD+1 hamnar fem dagar före matchen.
+    const week = planWeek(MON, SATURDAYS, team("2027-01-04", "2027-01-07"));
+    expect(summary(week)).toEqual(["MD-2:explosive", "–:rest", "–:rest", "MD-1:priming", "–:rest", "MD:match", "Vila:recovery"]);
   });
 
-  it("flyttar huvudpasset om MD-4 har tuff planträning", () => {
-    const field: FieldInput[] = [{ date: "2027-01-05", intensity: "hard" }];
-    const week = planWeek(MON, matches, field);
-    expect(week[1].type).toBe("reload");
-    expect(week[1].eased).toBe(true);
-    expect(week[2].type).toBe("main");
-    expect(week[2].avoidHeavyLowerBody).toBe(false);
-  });
-
-  it("tuff planträning på både MD-4 och MD-3 behåller MD-4 men varnar för tung underkropp", () => {
-    const field: FieldInput[] = [
-      { date: "2027-01-05", intensity: "hard" },
-      { date: "2027-01-06", intensity: "hard" },
-    ];
-    const week = planWeek(MON, matches, field);
-    expect(week[1].type).toBe("main");
-    expect(week[1].avoidHeavyLowerBody).toBe(true);
-    expect(week[2].type).toBe("reload");
-  });
-
-  it("lätt och normal planträning påverkar inte förslaget, den hårdaste räknas", () => {
-    const light = planWeek(MON, matches, [{ date: "2027-01-05", intensity: "light" }]);
-    expect(light[1].type).toBe("main");
-    expect(light[1].field).toBe("light");
-    const both = planWeek(MON, matches, [
-      { date: "2027-01-05", intensity: "light" },
-      { date: "2027-01-05", intensity: "hard" },
+  it("tre passdagar ger MD+1, MD-2 och MD-1 – nästa match styr", () => {
+    const week = planWeek(MON, SATURDAYS, team("2027-01-04", "2027-01-06", "2027-01-08"));
+    expect(summary(week).filter((s) => !s.startsWith("–"))).toEqual([
+      "MD+1:heavy",
+      "MD-2:explosive",
+      "MD-1:priming",
+      "MD:match",
+      "Vila:recovery",
     ]);
-    expect(both[1].field).toBe("hard");
+    expect(week[0].compressed).toBe(true);
   });
 
-  it("matchdagen har motståndet", () => {
-    expect(planWeek(MON, matches)[5].opponents).toEqual(["Motstånd"]);
+  it("fler passdagar än fyra: pass däremellan blir korta extrapass (MD+3)", () => {
+    const week = planWeek(MON, SATURDAYS, team("2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"));
+    expect(summary(week).slice(0, 5)).toEqual(["MD+1:heavy", "MD+2:power", "MD+3:extra", "MD-2:explosive", "MD-1:priming"]);
+  });
+
+  it("utan inlagd träning räknas alla dagar mellan matcherna", () => {
+    expect(summary(planWeek(MON, SATURDAYS))).toEqual([
+      "MD+1:heavy",
+      "MD+2:power",
+      "MD+3:extra",
+      "MD-2:explosive",
+      "MD-1:priming",
+      "MD:match",
+      "Vila:recovery",
+    ]);
+  });
+
+  it("eget gympass räknas som passdag", () => {
+    const fields: FieldInput[] = [...team("2027-01-07", "2027-01-08"), { date: "2027-01-05", kind: "gym" }];
+    const week = planWeek(MON, SATURDAYS, fields);
+    expect(week[1]).toMatchObject({ label: "MD+1", plannedGym: true, field: null });
+  });
+
+  it("tuff planträning samma dag som tung styrka: undvik tung underkropp", () => {
+    const fields: FieldInput[] = [{ date: "2027-01-04", intensity: "hard" }, ...team("2027-01-05", "2027-01-07", "2027-01-08")];
+    const week = planWeek(MON, SATURDAYS, fields);
+    expect(week[0]).toMatchObject({ type: "heavy", field: "hard", avoidHeavyLowerBody: true });
+    expect(week[1].avoidHeavyLowerBody).toBe(false);
   });
 });
 
-describe("match på söndag och nästa på lördag (glapp 6)", () => {
-  it("har plats för ett huvudpass på MD-3", () => {
-    const week = planWeek(MON, [m("2027-01-03"), m("2027-01-09")]);
-    expect(summary(week).slice(0, 6)).toEqual([
-      "MD+1:recovery",
-      "MD+2:reload",
-      "MD-3:main",
-      "MD-2:power",
-      "MD-1:activation",
+describe("spelade lite eller inte alls", () => {
+  it("dagen efter matchen blir ett extra tungt pass i stället för vila, resten av cykeln är densamma", () => {
+    const matches = [m("2027-01-02", "A", true), m("2027-01-09")];
+    const week = planDays("2027-01-03", 7, matches, TEAM_WEEK);
+    expect(summary(week)).toEqual([
+      "Extra:compensation",
+      "MD+1:heavy",
+      "MD+2:power",
+      "–:rest",
+      "MD-2:explosive",
+      "MD-1:priming",
       "MD:match",
     ]);
+  });
+
+  it("vid dubbelmatch samma dag räknas det bara om spelaren spelade lite i båda", () => {
+    const one = [m("2027-01-09", "A", true), m("2027-01-09", "B", false)];
+    expect(mdForDate("2027-01-10", one).type).toBe("recovery");
+    const both = [m("2027-01-09", "A", true), m("2027-01-09", "B", true)];
+    expect(mdForDate("2027-01-10", both).type).toBe("compensation");
   });
 });
 
 describe("två matcher i veckan (tätt)", () => {
-  it("onsdag och lördag: bara återhämtning och aktivering mellan matcherna", () => {
+  it("onsdag och lördag: vila, sedan bara MD-2 och MD-1", () => {
     const week = planWeek(MON, [m("2027-01-02"), m("2027-01-06"), m("2027-01-09")]);
     expect(summary(week)).toEqual([
-      "MD-2:recovery", // mån: lör → ons är fyra dagar = tätt
-      "MD-1:activation",
+      "MD-2:explosive", // mån (söndag var vila)
+      "MD-1:priming",
       "MD:match",
-      "MD-2:recovery", // tor: dagen efter
-      "MD-1:activation",
+      "Vila:recovery", // tor
+      "MD-1:priming", // fre – bara en passdag kvar
       "MD:match",
-      "MD+1:recovery",
+      "Vila:recovery",
     ]);
-    expect(week[3].compressed).toBe(true);
-    expect(week[3].extraLabel).toBe("MD+1");
+    expect(week[4].compressed).toBe(true);
   });
 
-  it("när två etiketter krockar styr nästa match", () => {
-    // Match lör och mån: söndagen är både MD+1 och MD-1.
-    const sun = mdForDate("2027-01-10", [m("2027-01-09"), m("2027-01-11")]);
-    expect(sun.label).toBe("MD-1");
-    expect(sun.extraLabel).toBe("MD+1");
-    expect(sun.type).toBe("activation");
-    expect(sun.compressed).toBe(true);
-  });
-
-  it("fem dagar mellan matcherna är inte tätt men ger inget huvudpass", () => {
-    const days = planDays("2027-01-10", 4, [m("2027-01-09"), m("2027-01-14")]);
-    expect(summary(days)).toEqual(["MD+1:recovery", "MD+2:reload", "MD-2:power", "MD-1:activation"]);
-    expect(days[1].extraLabel).toBe("MD-3");
-    expect(days.some((d) => d.type === "main")).toBe(false);
+  it("match lördag och måndag: söndagen är vila, inget gympass", () => {
+    expect(mdForDate("2027-01-10", [m("2027-01-09"), m("2027-01-11")]).type).toBe("recovery");
   });
 });
 
@@ -120,54 +125,62 @@ describe("cup och dubbelmatcher", () => {
     expect(week[5].opponents).toEqual(["B", "C"]);
   });
 
-  it("dagen efter sista matchen är MD+1", () => {
-    expect(mdForDate("2027-01-11", cup)).toMatchObject({ label: "MD+1", type: "recovery" });
+  it("dagen efter sista matchen är vila och sedan kommer MD+1", () => {
+    const after = planDays("2027-01-11", 2, [...cup, m("2027-01-16")]);
+    expect(summary(after)).toEqual(["Vila:recovery", "MD+1:heavy"]);
   });
 
-  it("dagarna före cupen följer första matchen", () => {
-    const week = planWeek(MON, cup);
-    expect(summary(week.slice(0, 4))).toEqual(["MD-4:main", "MD-3:reload", "MD-2:power", "MD-1:activation"]);
+  it("veckan före cupen följer första matchen", () => {
+    const week = planWeek(MON, [m("2027-01-01"), ...cup], TEAM_WEEK);
+    // Tre passdagar (mån, tis, tor) före fredagens match: MD+1, MD-2 och MD-1.
+    expect(summary(week.slice(0, 4))).toEqual(["MD+1:heavy", "MD-2:explosive", "–:rest", "MD-1:priming"]);
   });
 });
 
 describe("veckor utan match", () => {
-  it("blir utvecklingsveckor med tunga dagar varvade med måttliga", () => {
-    const week = planWeek(MON, []);
-    expect(week.every((d) => d.label === "UTV")).toBe(true);
-    expect(week.map((d) => d.type)).toEqual([
-      "development",
-      "reload",
-      "development",
-      "reload",
-      "development",
-      "reload",
-      "recovery",
+  it("utvecklingspass som varvar tung styrka och kraft på mån, tis, tor och fre", () => {
+    expect(summary(planWeek(MON, []))).toEqual([
+      "UTV:heavy",
+      "UTV:power",
+      "–:rest",
+      "UTV:heavy",
+      "UTV:power",
+      "–:rest",
+      "–:rest",
     ]);
-    expect(week.every((d) => !d.compressed && d.dNext === null && d.dPrev === null)).toBe(true);
   });
 
-  it("matcher långt bort ger etikett inom en vecka men annars UTV", () => {
-    const days = planDays(MON, 7, [m("2027-01-16")]);
-    expect(days[0].label).toBe("UTV"); // 12 dagar kvar
-    expect(days[5].label).toBe("MD-7");
+  it("utvecklingspass följer lagets träningsdagar när de finns", () => {
+    const week = planWeek(MON, [], team("2027-01-05", "2027-01-06", "2027-01-09"));
+    expect(summary(week).filter((s) => s.startsWith("UTV"))).toEqual(["UTV:heavy", "UTV:power", "UTV:heavy"]);
   });
 
-  it("aldrig två tunga dagar i rad, inte heller när utvecklingsveckan möter en matchvecka", () => {
-    // Utvecklingsdag fredag 8/1 följs av MD-4 lördag 9/1 (match onsdag 13/1).
-    const days = planDays(MON, 14, [m("2027-01-13")]);
-    for (let i = 1; i < days.length; i++) {
-      const heavy = (t: string) => t === "main" || t === "development";
-      expect(heavy(days[i - 1].type) && heavy(days[i].type), days[i].date).toBe(false);
-    }
+  it("långt uppehåll mellan två matcher: varva tungt och kraft, lätt pass före MD-2", () => {
+    const days = planDays("2027-01-03", 13, [m("2027-01-02"), m("2027-01-16")]);
+    expect(summary(days)).toEqual([
+      "Vila:recovery", // sön 3
+      "MD+1:heavy",
+      "MD+2:power",
+      "MD+3:heavy",
+      "MD+4:power",
+      "MD+5:heavy",
+      "MD+6:power",
+      "MD+7:heavy", // mån 11
+      "MD+8:power",
+      "MD+9:heavy",
+      "MD+10:extra",
+      "MD-2:explosive",
+      "MD-1:priming",
+    ]);
   });
 
   it("samma dag får samma svar oavsett vilket fönster man tittar på", () => {
-    const matches = [m("2027-01-13"), m("2027-01-23")];
-    const a = planDays("2027-01-01", 30, matches);
-    for (let i = 0; i < 30; i++) {
-      const single = mdForDate(a[i].date, matches);
-      expect(single.type, a[i].date).toBe(a[i].type);
-      expect(single.label).toBe(a[i].label);
+    const matches = [m("2027-01-13"), m("2027-01-30")];
+    const fields = team("2027-01-05", "2027-01-08", "2027-01-11", "2027-01-15", "2027-01-19", "2027-01-27");
+    const a = planDays("2026-12-28", 42, matches, fields);
+    for (const day of a) {
+      const single = mdForDate(day.date, matches, fields);
+      expect(`${single.label}:${single.type}`, day.date).toBe(`${day.label}:${day.type}`);
     }
   });
 });
@@ -178,13 +191,12 @@ describe("hjälpfunktioner", () => {
     expect(planWeek("2027-01-10", [])[6].date).toBe("2027-01-10");
   });
 
-  it("sorterar MD-dagar från MD-4 till MD+2", () => {
-    const labels = ["MD+1", "UTV", "MD", "MD-1", "MD-4", "MD+2"];
-    expect([...labels].sort((a, b) => mdSortKey(a) - mdSortKey(b))).toEqual(["MD-4", "MD-1", "MD", "MD+1", "MD+2", "UTV"]);
+  it("sorterar MD-dagar från MD+1 till MD-1", () => {
+    const labels = ["MD-1", "UTV", "MD+2", "MD-2", "Extra", "MD+1", "MD+3"];
+    expect([...labels].sort((a, b) => mdSortKey(a) - mdSortKey(b))).toEqual(["MD+1", "MD+2", "MD+3", "MD-2", "MD-1", "Extra", "UTV"]);
   });
 
-  it("räknar svensk tid över årsskiftet och sommartid", () => {
-    expect(mdForDate("2026-12-31", [m("2027-01-02")]).label).toBe("MD-2");
-    expect(mdForDate("2027-03-27", [m("2027-03-29")]).label).toBe("MD-2"); // sommartid börjar 28/3
+  it("fungerar över årsskiftet", () => {
+    expect(mdForDate("2026-12-31", [m("2027-01-02")], team("2026-12-29", "2026-12-31")).label).toBe("MD-1");
   });
 });

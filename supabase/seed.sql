@@ -79,18 +79,20 @@ begin
     (alex, monday + 12, 'Lugi'),
     (alex, monday + 19, 'Redbergslid');
 
-  -- Planträning tisdag (tuff) och torsdag (normal).
+  -- Lagets planträningar: måndag, tisdag (tuff), torsdag och fredag.
   for wk in 0..2 loop
     insert into public.field_sessions (user_id, session_date, intensity) values
+      (alex, monday + wk * 7, 'normal'),
       (alex, monday + wk * 7 + 1, 'hard'),
-      (alex, monday + wk * 7 + 3, 'normal');
+      (alex, monday + wk * 7 + 3, 'normal'),
+      (alex, monday + wk * 7 + 4, 'normal');
   end loop;
 
-  -- Åtta veckors historik: huvudpass på onsdagar (MD-3) och kraftpass på torsdagar (MD-2).
+  -- Åtta veckors historik: MD+1 (tung styrka) på onsdagar och MD+2 (kraft) på torsdagar.
   for wk in 1..8 loop
     foreach d in array array[2, 3] loop
       insert into public.workouts (user_id, workout_date, md_label, day_type, status, started_at, finished_at, session_rpe, note)
-      values (alex, monday - wk * 7 + d, case d when 2 then 'MD-3' else 'MD-2' end, case d when 2 then 'main' else 'power' end,
+      values (alex, monday - wk * 7 + d, case d when 2 then 'MD+1' else 'MD+2' end, case d when 2 then 'heavy' else 'power' end,
               'done', now() - (wk * 7 - d) * interval '1 day', now() - (wk * 7 - d) * interval '1 day' + interval '55 min',
               7, case when wk = 1 and d = 2 then 'HEMLIG anteckning: knät kändes stelt' end)
       returning id into w_id;
@@ -128,7 +130,7 @@ begin
     main_focus = 'rorlighet', onboarded_at = now() where id = sam;
   insert into public.matches (user_id, match_date, opponent) values (sam, monday + 5, 'HEMLIGT: Sams match');
   insert into public.workouts (user_id, workout_date, md_label, day_type, status, finished_at, note)
-  values (sam, today - 1, 'MD-4', 'main', 'done', now(), 'HEMLIGT: Sams anteckning');
+  values (sam, today - 1, 'MD+1', 'heavy', 'done', now(), 'HEMLIGT: Sams anteckning');
   insert into public.wellness_checks (user_id, check_date, sleep, soreness, energy) values (sam, today, 1, 5, 1);
 
   -- ---------------------------------------------------------- Grupp

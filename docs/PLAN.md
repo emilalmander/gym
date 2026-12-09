@@ -3,29 +3,35 @@
 Systerapp till GAMEPLAN. Samma stack (Next.js 16, Supabase, Tailwind 4), samma glastema och samma
 integritetsprinciper, men i **rött och svart**.
 
-## 1. MD-logik (`src/lib/md.ts`, ren funktion)
+## 1. MD-modellen – microdosing (`src/lib/md.ts`, ren funktion)
 
-För varje dag räknas avståndet till **nästa** match (`dNext`) och **förra** matchen (`dPrev`).
-"Glappet" är antalet dagar mellan förra och nästa match.
+Styrke- och fysträningen fördelas på flera korta, täta pass mellan matcherna i stället för på få långa.
+Korta pass kan ändå vara tunga. **MD+1, MD+2, MD-2 och MD-1 räknar gympass, inte kalenderdagar.**
 
-| Situation | Etikett | Passtyp |
-|---|---|---|
-| Matchdag | MD | `match` – inget gympass, uppvärmning/aktivering |
-| Tätt (glapp ≤ 4 dagar, t.ex. två matcher i veckan, cup) | Nästa match styr (t.ex. MD-1), förra visas som extra etikett | `recovery` om nästa match är ≥ 3 dagar bort, annars `activation` |
-| dNext = 1 | MD-1 | `activation` (~20 min) |
-| dNext = 2 | MD-2 | `power` (hopp, kast, snabba lyft, måttlig volym) |
-| dPrev = 1 | MD+1 | `recovery` (rörlighet, lätt cykel, kompensationspass för den som spelat lite) |
-| dPrev = 2 | MD+2 | `reload` (måttlig styrka och teknik) |
-| dNext = 3–4 | MD-3 / MD-4 | `main` (tung styrka, excentriskt) – högst ett huvudpass i rad, se nedan |
-| Längre från match | MD-5 … eller UTV | `development` (utvecklingsdag) |
+| Etikett | Pass | Längd | Innehåll |
+|---|---|---|---|
+| MD | Matchdag | – | Inget gympass. Uppvärmningen räknas som träning (hopp/landning, aktivering, axel, fotled) |
+| Vila | Dagen efter match | – | Återhämtning, rehab, massage, lugn cykel |
+| Extra | Dagen efter match för den som spelat lite | 30–45 min | Extra tungt pass (individuellt, lagets cykel ändras inte) |
+| MD+1 | Första passet efter vilodagen | 30–45 min | Tung helkroppsstyrka, låg–måttlig volym |
+| MD+2 | Andra passet efter förra matchen | 20–25 min | Explosiva lyft, kompletterande styrka, skadeförebyggande, egna svagheter |
+| MD+3 … | Pass däremellan | 15–20 min | Korta extrapass (skadeförebyggande, svagheter). Vid långt uppehåll varvas tungt och kraft |
+| MD-2 | Näst sista passet före nästa match | ca 15 min | Laddade hopp, medicinboll, explosivt helkropp. Gärna i anslutning till sista taktiska planträningen |
+| MD-1 | Sista passet före nästa match | ca 10 min | Priming: 2–3 övningar (speed clean, boxhopp, accelererade hopp), mycket låg volym |
+| UTV | Ingen match i närheten | – | Utvecklingspass som varvar tung styrka och kraft |
 
-- **Krock:** MD-1 och MD-2 vinner över MD+1/MD+2 ("nästa match styr"). MD+1/MD+2 vinner över MD-3/MD-4.
-- **Ett huvudpass i rad:** blir både MD-4 och MD-3 `main` väljs ett (det utan tuff planträning, annars MD-4).
-  Den andra dagen blir `reload`. Samma sak i veckor utan match: utvecklingsdagar varvas med `reload`.
-- **Planträningar:** en dag med tuff planträning får flaggan `avoidHeavyLowerBody`. Passförslaget blir då
-  överkropp/bål i stället för tung underkropp.
-- **Dubbelmatcher och cup:** varje matchdag är MD. Dagen efter sista matchen är MD+1.
-- **Veckor utan match:** utvecklingsdagar (UTV) med mer belastning.
+Så räknas passen:
+
+1. Matchdatumen bestämmer cykeln. Passen placeras relativt matcherna, inte på fasta veckodagar.
+2. **Passdagar** är dagar med planträning eller eget gympass. Har spelaren inte lagt in någon träning mellan två
+   matcher räknas alla dagar. Utan match och utan inlagd träning räknas mån, tis, tor och fre.
+3. Bakifrån: sista passdagen före matchen är MD-1, den näst sista MD-2. Framifrån, efter vilodagen: MD+1 och MD+2.
+4. **Få passdagar (tätt mellan matcherna): nästa match styr.** 1 pass = MD-1, 2 = MD-2 och MD-1,
+   3 = MD+1, MD-2 och MD-1.
+5. **Spelade lite:** spelaren markerar det på matchen. Dagen efter blir då ett extra tungt pass i stället för vila.
+6. **Tuff planträning** samma dag som ett tungt pass: förslaget undviker tung underkropp.
+7. **Testning, uppvärmning och supersets:** submaximala tester tips i tunga pass (syns i Utveckling),
+   matchdagens uppvärmning är ett eget förslag, och press/drag i tunga pass görs som superset.
 
 ## 2. Passförslag (`src/lib/suggest.ts`, ren funktion)
 
@@ -38,8 +44,8 @@ kroppsvikt/lätt belastning och fler reps kvar. Måendet (sömn, ömhet, energi 
 | Tabell | Innehåll |
 |---|---|
 | `profiles` | namn, födelseår (frivilligt), position, vana, utrustning, huvudfokus + kompletterande (högst 3), roll |
-| `matches` | datum, motstånd |
-| `field_sessions` | planträningar: datum, intensitet (lätt/normal/tuff) |
+| `matches` | datum, motstånd, spelade lite (privat) |
+| `field_sessions` | planträningar (datum, intensitet) och egna planerade gympass |
 | `workouts` | gympass: datum, MD-etikett, passtyp, status, kort reflektion (privat) |
 | `workout_exercises` | övningar i passet (slug från övningsbanken i koden), mål |
 | `workout_sets` | set: vikt, reps, RIR/RPE, klart-tid. Klienten skapar id, så samma set kan skickas om utan dubbletter |
@@ -75,8 +81,9 @@ på funktioner.
   Vikten som loggas är bara vikten på stången/hanteln.
 - **Position** använder GAMEPLANs koder (V6, H6, V9, M9, H9, LS, MV) så att ett gemensamt konto blir enkelt senare.
 - **Vana:** nybörjare, van, mycket van.
-- **Tätt = glapp på högst 4 dagar** mellan två matcher.
-- **Högst ett huvudpass i rad.** Två tunga dagar i följd föreslås aldrig.
+- **Passdagar = planträningar + egna gympass.** Utan inlagd träning räknas alla dagar mellan två matcher.
+- **Pass utöver de fyra** (MD+3 …) blir korta extrapass. Vid minst 9 dagar mellan matcherna varvas tungt och kraft.
+- **"Spelade lite"** sätts per match av spelaren själv och är privat.
 - **Planträningens intensitet** anges av spelaren (lätt/normal/tuff). Bara "tuff" påverkar förslaget.
 - **Matchtid** sparas inte, bara datum. En match räknas till den dag den spelas (svensk tid).
 - **Mående sparas en gång per dag** och används bara för att sänka volymen.

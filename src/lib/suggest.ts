@@ -17,8 +17,6 @@ export type SuggestInput = {
   complements?: FocusKey[];
   position?: string | null;
   avoidHeavyLowerBody?: boolean;
-  /** Spelade lite i senaste matchen: MD+1 blir ett kompensationspass. */
-  playedLittle?: boolean;
   wellness?: Wellness | null;
   /** Antal genomförda pass. Nybörjare börjar med kroppsvikt. */
   completedWorkouts?: number;
@@ -35,13 +33,18 @@ export type Prescription = {
   rir: number | null;
   /** Varifrån övningen kommer: passets grund, ett fokus eller ett skadeförebyggande block. */
   source: "bas" | "fokus" | PreventionKey;
+  /** Superset: övningar med samma bokstav görs växelvis. */
+  superset?: "A" | "B";
 };
 
 export type Suggestion = {
   type: DayType;
   minutes: number;
   items: Prescription[];
+  /** Anpassningar av förslaget (mående, vana, planträning). */
   notes: string[];
+  /** Tips för passtypen (test, när passet passar bäst). */
+  tips: string[];
   /** 1 = full volym, lägre = sänkt efter mående. */
   volumeFactor: number;
 };
@@ -54,22 +57,28 @@ type Slot = {
   heavy?: boolean;
   /** Övningar som passar bäst i den här platsen, i tur och ordning. Annars väljs den mest utmanande. */
   prefer?: string[];
+  /** Övningar med samma bokstav görs som superset (växelvis, med vila efter båda). */
+  superset?: "A" | "B";
 };
 
 const WARMUP = ["varldens-basta-stretch", "hoftrotation-9090"];
 
-/** Grundmall per passtyp (för van spelare). */
-const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: PreventionKey[] }> = {
+/** Grundmall per passtyp (för van spelare). Minuter enligt MD-modellen. */
+const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: PreventionKey[]; focus: boolean; tips?: string[] }> = {
+  // Uppvärmningen räknas som träning: hopp och landning, aktivering, axel, fotled.
   match: {
     minutes: 15,
+    focus: false,
     slots: [
       { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
-      { patterns: ["hopp"], sets: 2, reps: "3", rir: null },
-      { patterns: ["axel"], sets: 1, reps: "12", rir: null },
+      { patterns: ["landning", "hopp"], sets: 2, reps: "3", rir: null, prefer: ["upphopp-landning", "enbensknaboj"] },
+      { patterns: ["axel"], sets: 1, reps: "12", rir: null, prefer: ["utatrotation-band", "ytw"] },
+      { patterns: ["fotled"], sets: 1, reps: "30 s", rir: null, prefer: ["enbensbalans"] },
     ],
   },
   recovery: {
-    minutes: 30,
+    minutes: 25,
+    focus: false,
     slots: [
       { patterns: ["kondition"], sets: 1, reps: "15 min", rir: null, prefer: ["latt-cykel", "promenad-jogg"] },
       { patterns: ["rorlighet"], sets: 2, reps: "5", rir: null, prefer: WARMUP },
@@ -77,64 +86,75 @@ const TEMPLATES: Record<DayType, { minutes: number; slots: Slot[]; blocks?: Prev
       { patterns: ["rorlighet"], sets: 1, reps: "5 min", rir: null, prefer: ["skumrulle", "vadstretch-vagg"] },
     ],
   },
-  activation: {
-    minutes: 20,
-    slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
-      { patterns: ["hopp"], sets: 2, reps: "3", rir: null },
-      { patterns: ["kast"], sets: 2, reps: "3", rir: null },
-      { patterns: ["fotled"], sets: 1, reps: "30 s", rir: null },
-      { patterns: ["axel"], sets: 1, reps: "12", rir: null },
-    ],
-  },
-  power: {
+  // MD+1: tung helkroppsstyrka, 30–45 min, låg till måttlig volym.
+  heavy: {
     minutes: 40,
+    focus: true,
+    tips: ["Testa gärna ett submaximalt toppset (t.ex. 3 reps med 2 kvar) i första övningen. Det syns i Utveckling."],
     slots: [
       { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
-      { patterns: ["hopp"], sets: 4, reps: "3", rir: null },
-      { patterns: ["kast"], sets: 3, reps: "5", rir: null },
-      { patterns: ["snabblyft"], sets: 3, reps: "3–5", rir: 4, heavy: true },
-      { patterns: ["drag"], sets: 2, reps: "8", rir: 3 },
+      { patterns: ["knaboj"], sets: 4, reps: "3–5", rir: 2, heavy: true },
+      { patterns: ["hoft"], sets: 3, reps: "4–6", rir: 2, heavy: true },
+      { patterns: ["press"], sets: 3, reps: "5–6", rir: 2, superset: "A" },
+      { patterns: ["drag"], sets: 3, reps: "5–6", rir: 2, superset: "A" },
     ],
   },
-  reload: {
-    minutes: 45,
-    slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
-      { patterns: ["enben"], sets: 3, reps: "6–8", rir: 3 },
-      { patterns: ["press"], sets: 3, reps: "8", rir: 3 },
-      { patterns: ["drag"], sets: 3, reps: "8", rir: 3 },
-      { patterns: ["bal"], sets: 2, reps: "30 s", rir: null },
-    ],
-  },
-  main: {
-    minutes: 60,
+  // Spelade lite: extra tungt pass dagen efter match.
+  compensation: {
+    minutes: 40,
+    focus: false,
     slots: [
       { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
       { patterns: ["knaboj"], sets: 4, reps: "4–6", rir: 2, heavy: true },
-      { patterns: ["hoft"], sets: 3, reps: "5–6", rir: 2, heavy: true },
-      { patterns: ["press"], sets: 3, reps: "5–8", rir: 2 },
-      { patterns: ["drag"], sets: 3, reps: "6–8", rir: 2 },
-      { patterns: ["bal"], sets: 2, reps: "30 s", rir: null },
+      { patterns: ["enben"], sets: 3, reps: "6", rir: 2 },
+      { patterns: ["press"], sets: 3, reps: "6", rir: 2, superset: "A" },
+      { patterns: ["drag"], sets: 3, reps: "6", rir: 2, superset: "A" },
+      { patterns: ["kondition"], sets: 6, reps: "15 s", rir: null, prefer: ["cykelintervaller"] },
     ],
-    blocks: ["baksida"],
   },
-  development: {
-    minutes: 60,
+  // MD+2: explosiva lyft och kompletterande styrka, 20–25 min. Här ryms skadeförebyggande och egna svagheter.
+  power: {
+    minutes: 22,
+    focus: true,
+    blocks: ["baksida"],
     slots: [
-      { patterns: ["rorlighet"], sets: 1, reps: "5", rir: null, prefer: WARMUP },
-      { patterns: ["hopp"], sets: 3, reps: "3", rir: null },
-      { patterns: ["knaboj"], sets: 4, reps: "5–6", rir: 2, heavy: true },
-      { patterns: ["enben"], sets: 3, reps: "6–8", rir: 2 },
-      { patterns: ["press"], sets: 3, reps: "6–8", rir: 2 },
-      { patterns: ["drag"], sets: 3, reps: "6–8", rir: 2 },
-      { patterns: ["bal"], sets: 2, reps: "30 s", rir: null },
+      { patterns: ["snabblyft"], sets: 3, reps: "3", rir: 4, prefer: ["frivandning-hang", "speed-clean", "kettlebell-swing"] },
+      { patterns: ["hopp"], sets: 3, reps: "3", rir: null, prefer: ["boxhopp", "enbenshopp-framat", "upphopp-landning"] },
+      { patterns: ["enben"], sets: 2, reps: "6–8", rir: 3, superset: "A" },
+      { patterns: ["drag"], sets: 2, reps: "8", rir: 3, superset: "A" },
     ],
-    blocks: ["baksida"],
   },
+  // Pass mellan MD+2 och MD-2: kort, skadeförebyggande och egna svagheter.
+  extra: {
+    minutes: 15,
+    focus: true,
+    slots: [{ patterns: ["bal"], sets: 2, reps: "30 s", rir: null }],
+  },
+  // MD-2: explosivt helkropp, ca 15 min. Laddade hopp, medicinboll.
+  explosive: {
+    minutes: 15,
+    focus: false,
+    tips: ["Gör gärna passet i anslutning till sista taktiska planträningen före matchen."],
+    slots: [
+      { patterns: ["hopp", "snabblyft"], sets: 3, reps: "3", rir: null, prefer: ["trapbar-hopp", "hopp-knaboj-latt", "boxhopp", "upphopp-landning"] },
+      { patterns: ["kast"], sets: 3, reps: "4", rir: null, prefer: ["mb-rotationskast", "mb-overhuvud", "mb-brostkast", "explosiva-armhavningar"] },
+      { patterns: ["snabblyft", "hopp"], sets: 2, reps: "4", rir: null, prefer: ["kettlebell-swing", "sidohopp-skater"] },
+    ],
+  },
+  // MD-1: priming, ca 10 min, 2–3 övningar, mycket låg volym.
+  priming: {
+    minutes: 10,
+    focus: false,
+    tips: ["Full fart och full vila. Inga trötta set."],
+    slots: [
+      { patterns: ["snabblyft"], sets: 3, reps: "2", rir: null, prefer: ["speed-clean", "kettlebell-swing"] },
+      { patterns: ["hopp"], sets: 3, reps: "2", rir: null, prefer: ["boxhopp", "upphopp-landning"] },
+      { patterns: ["hopp"], sets: 2, reps: "3", rir: null, prefer: ["bandassisterade-hopp", "sidohopp-skater"] },
+    ],
+  },
+  rest: { minutes: 0, focus: false, slots: [] },
 };
 
-const LOWER_BODY: Pattern[] = ["knaboj", "hoft", "snabblyft"];
 
 /** Hur många av måendets tre svar är låga (1–2)? */
 export function lowWellnessCount(w: Wellness | null | undefined): number {
@@ -196,65 +216,79 @@ export function blockPrescriptions(key: PreventionKey, maxLevel: Level, equipmen
 
 export function suggestSession(input: SuggestInput): Suggestion {
   const notes: string[] = [];
+  const type = input.type;
+  const template = TEMPLATES[type];
   const maxLevel = maxLevelFor(input.experience);
   const beginner = input.experience === "beginner";
   const bodyweightOnly = beginner && (input.completedWorkouts ?? 0) < 6;
   const factor = volumeFactorFor(input.wellness);
   const lowCount = lowWellnessCount(input.wellness);
 
-  let type = input.type;
-  // Två eller tre låga svar: inget tungt idag.
-  if (lowCount >= 2 && (type === "main" || type === "development" || type === "power")) {
-    type = "reload";
-    notes.push("Du verkar trött idag. Förslaget är lättare än vanligt.");
-  } else if (lowCount === 1) {
-    notes.push("Lite färre set idag utifrån hur du mår.");
-  }
-
-  // MD+1 för den som spelade lite: ett kompensationspass i stället.
-  const compensation = type === "recovery" && input.playedLittle;
-  const template = compensation ? TEMPLATES.reload : TEMPLATES[type];
-  if (compensation) notes.push("Kompensationspass eftersom du spelade lite.");
+  if (lowCount >= 2) notes.push("Du verkar trött idag. Färre set och fler reps kvar än vanligt.");
+  else if (lowCount === 1) notes.push("Lite färre set idag utifrån hur du mår.");
 
   const noHeavyLower = Boolean(input.avoidHeavyLowerBody);
   if (noHeavyLower) notes.push("Tuff planträning idag: ingen tung underkropp.");
-  if (bodyweightOnly) notes.push("Teknik först: kroppsvikt de första passen, sedan ökar vi gradvis.");
+  if (bodyweightOnly && template.slots.length) notes.push("Teknik först: kroppsvikt de första passen, sedan ökar vi gradvis.");
 
   const used = new Set<string>();
   const items: Prescription[] = [];
   const add = (slot: Slot, source: Prescription["source"]) => {
     const s = beginner ? beginnerize(slot) : slot;
-    const patterns = noHeavyLower && s.patterns.some((p) => LOWER_BODY.includes(p)) ? (["press", "drag", "bal"] as Pattern[]) : s.patterns;
+    const patterns = noHeavyLower && s.heavy ? (["enben", "press", "drag", "bal"] as Pattern[]) : s.patterns;
     const list = candidates(patterns, input.equipment, maxLevel, { bodyweightOnly, noHeavyLower, used });
     const preferred = (s.prefer ?? []).map((slug) => list.find((e) => e.slug === slug)).find(Boolean);
     const pick = preferred ?? best(list);
     if (!pick) return;
     used.add(pick.slug);
-    const reps = repsFor(pick, s.reps);
-    items.push({ slug: pick.slug, sets: scaleSets(s.sets, factor), reps, rir: s.rir === null ? null : s.rir + (lowCount > 0 ? 1 : 0), source });
+    items.push({
+      slug: pick.slug,
+      sets: scaleSets(s.sets, factor),
+      reps: repsFor(pick, s.reps),
+      rir: s.rir === null ? null : Math.min(5, s.rir + (lowCount > 0 ? 1 : 0)),
+      source,
+      ...(s.superset ? { superset: s.superset } : {}),
+    });
   };
 
   for (const slot of template.slots) add(slot, "bas");
 
-  // Fokus: huvudfokus får en extra övning på alla gympass utom aktivering och återhämtning.
-  const focusList = [input.mainFocus, ...(input.complements ?? [])].filter(Boolean) as FocusKey[];
-  const roomForFocus = type === "main" || type === "development" || type === "reload" || type === "power";
-  if (roomForFocus && input.mainFocus) {
-    const f = FOCUS[input.mainFocus];
-    if (f.patterns.length) add({ patterns: f.patterns, sets: 3, reps: "6–8", rir: 2 }, "fokus");
-  }
-  if (type === "recovery" && focusList.includes("aterhamtning")) {
-    add({ patterns: ["rorlighet"], sets: 2, reps: "5", rir: null }, "fokus");
+  // Supersets kräver två övningar – blev bara en kvar tas markeringen bort.
+  for (const letter of ["A", "B"] as const) {
+    const group = items.filter((p) => p.superset === letter);
+    if (group.length === 1) delete group[0].superset;
   }
 
-  // Skadeförebyggande block: mallens, fokusets och de spelaren valt.
+  // Fokus: en extra övning på tunga pass, kraftpass och extrapass.
+  const focusList = [input.mainFocus, ...(input.complements ?? [])].filter(Boolean) as FocusKey[];
+  if (template.focus && input.mainFocus) {
+    const f = FOCUS[input.mainFocus];
+    const explosive = f.patterns.some((p) => p === "hopp" || p === "kast");
+    if (f.patterns.length)
+      add(
+        explosive
+          ? { patterns: f.patterns, sets: 3, reps: "3", rir: null, prefer: ["mb-rotationskast", "enbenshopp-framat", "boxhopp"] }
+          : { patterns: f.patterns, sets: type === "heavy" ? 3 : 2, reps: "6–8", rir: 2 },
+        "fokus",
+      );
+  }
+  if (type === "recovery" && focusList.includes("aterhamtning")) {
+    add({ patterns: ["rorlighet"], sets: 2, reps: "5", rir: null, prefer: ["vadstretch-vagg", "brostrygg-rotation"] }, "fokus");
+  }
+
+  // Skadeförebyggande block: på MD+2 och extrapass ryms mallens, fokusets
+  // och positionens block. Spelaren kan själv lägga till block i alla pass.
   const blocks = new Set<PreventionKey>();
-  if (type !== "match" && type !== "activation" && type !== "recovery") {
+  if (type === "power" || type === "extra") {
     for (const b of template.blocks ?? []) blocks.add(b);
     for (const f of focusList) if (FOCUS[f].block) blocks.add(FOCUS[f].block!);
+    if (input.position === "MV") blocks.add("ljumske");
+    if (type === "extra" && blocks.size === 0) {
+      blocks.add("axel");
+      blocks.add("fotled");
+    }
   }
-  if (input.position === "MV" && (type === "reload" || type === "main" || type === "development")) blocks.add("ljumske");
-  for (const b of input.extraBlocks ?? []) blocks.add(b);
+  if (type !== "rest") for (const b of input.extraBlocks ?? []) blocks.add(b);
   for (const key of blocks) {
     for (const p of blockPrescriptions(key, maxLevel, input.equipment)) {
       if (used.has(p.slug)) continue;
@@ -263,8 +297,8 @@ export function suggestSession(input: SuggestInput): Suggestion {
     }
   }
 
-  const minutes = Math.round(template.minutes * (factor < 1 ? 0.8 : 1) + blocks.size * 8);
-  return { type, minutes, items, notes, volumeFactor: factor };
+  const minutes = template.minutes ? Math.round(template.minutes * (factor < 1 ? 0.85 : 1) + blocks.size * 5) : 0;
+  return { type, minutes, items, notes, tips: template.tips ?? [], volumeFactor: factor };
 }
 
 /** "3 × 6–8 · 2 reps kvar" */

@@ -25,12 +25,14 @@ const WD = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
 
 export const TYPE_COLOR: Record<DayType, string> = {
   match: "#ff3346",
-  main: "#ff5a5f",
-  development: "#d9dde6",
+  heavy: "#ff5a5f",
+  compensation: "#ff9aa8",
   power: "#ff8a3d",
-  reload: "#ff9aa8",
-  activation: "#ffc247",
+  extra: "#d9dde6",
+  explosive: "#ffc247",
+  priming: "#fff07a",
   recovery: "#5cc8ff",
+  rest: "rgb(255 255 255 / .1)",
 };
 
 type Scenario = "vanlig" | "tva" | "cup" | "ingen";
@@ -54,12 +56,11 @@ function scenarioMatches(s: Scenario): MatchInput[] {
       return [];
   }
 }
-const SAMPLE_FIELD: FieldInput[] = [
-  { date: addDays(MON, 1), intensity: "hard" },
-  { date: addDays(MON, 3), intensity: "normal" },
-  { date: addDays(MON, 8), intensity: "hard" },
-  { date: addDays(MON, 10), intensity: "normal" },
-];
+// Laget tränar måndag, tisdag (tuff), torsdag och fredag.
+const SAMPLE_FIELD: FieldInput[] = [-1, 0, 1, 2].flatMap((wk) =>
+  [0, 1, 3, 4].map((d) => ({ date: addDays(MON, wk * 7 + d), intensity: d === 1 ? ("hard" as const) : ("normal" as const), kind: "team" as const })),
+);
+const intensityName = (i: FieldInput["intensity"]) => (i === "hard" ? "tuff" : i === "light" ? "lätt" : "normal");
 
 type Profile = {
   name: string;
@@ -91,8 +92,11 @@ function Icon({ d }: { d: string }) {
 
 function Md({ day, big = false }: { day: Pick<MdDay, "label" | "type">; big?: boolean }) {
   return (
-    <span className="md" style={{ ["--c" as string]: TYPE_COLOR[day.type], ...(big ? {} : {}) }}>
-      {day.label}
+    <span
+      className="md"
+      style={{ ["--c" as string]: TYPE_COLOR[day.type], ...(day.type === "rest" ? { color: "var(--faint)" } : {}), ...(big ? { height: 40, minWidth: 84, fontSize: 24 } : {}) }}
+    >
+      {day.label || "–"}
     </span>
   );
 }
@@ -133,7 +137,7 @@ function App() {
     complements: ["axelstabilitet", "lopstyrka"],
   });
   const [wellness, setWellness] = useState<Partial<Wellness>>({});
-  const [playedLittle, setPlayedLittle] = useState(false);
+  const [little, setLittle] = useState<string[]>([]);
   const [blocks, setBlocks] = useState<PreventionKey[]>([]);
   const [swaps, setSwaps] = useState<Record<number, string>>({});
   const [workout, setWorkout] = useState<{ date: string; label: string; items: Prescription[]; sets: LoggedSet[][] } | null>(null);
@@ -142,7 +146,10 @@ function App() {
   const [queue, setQueue] = useState(0);
   const [sheet, setSheet] = useState<ReactNode>(null);
 
-  const matches = useMemo(() => [...scenarioMatches(scenario), ...extraMatches], [scenario, extraMatches]);
+  const matches = useMemo(
+    () => [...scenarioMatches(scenario), ...extraMatches].map((m) => ({ ...m, playedLittle: little.includes(m.date) })),
+    [scenario, extraMatches, little],
+  );
   const weeks = useMemo(() => planDays(addDays(MON, -7), 28, matches, field), [matches, field]);
   const day = weeks.find((d) => d.date === selected) ?? weeks[7];
 
@@ -158,12 +165,11 @@ function App() {
         complements: profile.complements,
         position: profile.position,
         avoidHeavyLowerBody: day.avoidHeavyLowerBody,
-        playedLittle,
         wellness: w,
         completedWorkouts: 12 + done.length,
         extraBlocks: blocks,
       }),
-    [day, profile, playedLittle, w, done.length, blocks],
+    [day, profile, w, done.length, blocks],
   );
   const items = suggestion.items.map((p, i) => (swaps[i] ? { ...p, slug: swaps[i] } : p));
 
@@ -245,8 +251,9 @@ function App() {
         <h1>
           Gameplan <span>Gym</span>
         </h1>
-        <p>Klickbar demo av styrke- och fysappen för handbollsspelare. Gympasset planeras efter matcherna med MD-modellen.</p>
-        <p>Prova att byta scenario under Kalender, fylla i mående, byta övningar och logga ett pass.</p>
+        <p>Klickbar demo av styrke- och fysappen för handbollsspelare. Träningen fördelas på korta, täta pass mellan matcherna (microdosing).</p>
+        <p>MD+1 och MD+2 är de två första gympassen efter förra matchen, MD-2 och MD-1 de två sista före nästa. Dagen efter match är vilodag.</p>
+        <p>Prova att byta scenario under Kalender, trycka på en dag, fylla i mående, byta övningar och logga ett pass.</p>
         <small>Exempeldata. Inget sparas – sidan börjar om när du laddar om den.</small>
       </aside>
 
@@ -274,8 +281,12 @@ function App() {
               items={items}
               wellness={wellness}
               setWellness={setWellness}
-              playedLittle={playedLittle}
-              setPlayedLittle={setPlayedLittle}
+              little={day.dPrev === 1 ? little.includes(addDays(day.date, -1)) : null}
+              setLittle={(v) => {
+                const d = addDays(day.date, -1);
+                setLittle(v ? [...little, d] : little.filter((x) => x !== d));
+              }}
+              onAddGym={() => setField([...field, { date: day.date, kind: "gym" }])}
               blocks={blocks}
               setBlocks={setBlocks}
               onSwap={swap}
@@ -389,8 +400,10 @@ function Today(props: {
   items: Prescription[];
   wellness: Partial<Wellness>;
   setWellness: (w: Partial<Wellness>) => void;
-  playedLittle: boolean;
-  setPlayedLittle: (v: boolean) => void;
+  /** null = dagen är inte dagen efter en match. */
+  little: boolean | null;
+  setLittle: (v: boolean) => void;
+  onAddGym: () => void;
   blocks: PreventionKey[];
   setBlocks: (b: PreventionKey[]) => void;
   onSwap: (i: number) => void;
@@ -407,18 +420,31 @@ function Today(props: {
       <section className="glass hero" style={{ marginTop: 14 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <Md day={day} />
-          {day.extraLabel && <span className="tag">även {day.extraLabel}</span>}
+          {DAY_TYPES[day.type].minutes && <span className="tag">{DAY_TYPES[day.type].minutes}</span>}
           {day.opponents.length > 0 && <span className="tag">{day.opponents.join(" · ")}</span>}
-          {day.field && <span className="tag">Planträning {day.field === "hard" ? "tuff" : day.field === "normal" ? "normal" : "lätt"}</span>}
+          {day.field && <span className="tag">Planträning ({intensityName(day.field)})</span>}
+          {day.plannedGym && <span className="tag">Eget gympass</span>}
         </div>
-        <p className="type" style={{ color: TYPE_COLOR[suggestion.type] }}>{DAY_TYPES[suggestion.type].name}</p>
+        <p className="type" style={{ color: day.type === "rest" ? "var(--muted)" : TYPE_COLOR[day.type] }}>{DAY_TYPES[day.type].name}</p>
         <p className="muted" style={{ margin: 0 }}>{dayPurpose(day)}</p>
-        {suggestion.notes.map((n) => (
+        {[...suggestion.notes, ...suggestion.tips].map((n) => (
           <p key={n} className="notice" style={{ marginBottom: 0 }}>{n}</p>
         ))}
+        {props.little !== null && (
+          <div className="chips" style={{ marginTop: 12 }}>
+            <button className="chip" aria-pressed={props.little} onClick={() => props.setLittle(!props.little)}>
+              {props.little ? "✓ " : ""}Jag spelade lite eller inte alls
+            </button>
+          </div>
+        )}
+        {day.type === "rest" && (
+          <button className="btn glass" style={{ marginTop: 14 }} onClick={props.onAddGym}>
+            + Gympass den här dagen
+          </button>
+        )}
       </section>
 
-      {day.type !== "match" && (
+      {day.session && (
         <>
           <h3>
             <span>
@@ -450,20 +476,13 @@ function Today(props: {
             ))}
             <p className="small faint" style={{ margin: 0 }}>Privat. Delas aldrig, inte heller med tränaren.</p>
           </div>
-          {day.dPrev === 1 && (
-            <div className="chips" style={{ marginTop: 12 }}>
-              <button className="chip" aria-pressed={props.playedLittle} onClick={() => props.setPlayedLittle(!props.playedLittle)}>
-                Jag spelade lite i matchen
-              </button>
-            </div>
-          )}
-        </>
+</>
       )}
 
-      <h3>
-        <span>{day.type === "match" ? "Uppvärmning" : "Dagens pass"}</span>
+      {items.length > 0 && <h3>
+        <span>{day.type === "match" ? "Uppvärmning" : day.type === "recovery" ? "Om du vill" : "Dagens pass"}</span>
         <span className="small muted" style={{ fontFamily: "Inter", textTransform: "none", letterSpacing: 0 }}>ca {suggestion.minutes} min</span>
-      </h3>
+      </h3>}
       <div className="list">
         {items.map((p, i) => {
           const e = getExercise(p.slug)!;
@@ -473,6 +492,7 @@ function Today(props: {
                 <b>{e.name}</b>
                 <span className="small muted">{describePrescription(p, e.perSide)}</span>
               </button>
+              {p.superset && <span className="tag">Superset {p.superset}</span>}
               {p.source === "fokus" && <span className="tag focus">Fokus</span>}
               {p.source !== "bas" && p.source !== "fokus" && <span className="tag block">{PREVENTION_BLOCKS.find((b) => b.key === p.source)?.name}</span>}
               <button className="btn glass sm" onClick={() => props.onSwap(i)}>Byt</button>
@@ -481,7 +501,7 @@ function Today(props: {
         })}
       </div>
 
-      {day.type !== "match" && (
+      {day.session && (
         <>
           <h3>
             <span>
@@ -522,7 +542,7 @@ function Calendar(props: {
   onAddMatch: (m: MatchInput) => void;
   onAddField: (f: FieldInput) => void;
 }) {
-  const [form, setForm] = useState<"match" | "field" | null>(null);
+  const [form, setForm] = useState<"match" | "field" | "gym" | null>(null);
   const [date, setDate] = useState(addDays(TODAY, 3));
   const [opp, setOpp] = useState("");
   const [intensity, setIntensity] = useState<FieldInput["intensity"]>("normal");
@@ -546,13 +566,13 @@ function Calendar(props: {
             <WeekStrip week={days} selected={TODAY} onPick={props.onPick} />
             <div className="list" style={{ marginTop: 8 }}>
               {days
-                .filter((d) => d.opponents.length || d.field)
+                .filter((d) => d.opponents.length || d.plannedGym)
                 .map((d) => (
                   <div key={d.date} className="small muted" style={{ padding: "0 6px" }}>
                     <b style={{ color: "var(--text)", display: "inline" }}>{WD[props.weeks.indexOf(d) % 7]}</b>{" "}
                     {d.opponents.length ? d.opponents.join(" · ") : ""}
-                    {d.opponents.length && d.field ? " · " : ""}
-                    {d.field ? `Planträning (${d.field === "hard" ? "tuff" : d.field === "normal" ? "normal" : "lätt"})` : ""}
+                    {d.opponents.length && d.plannedGym ? " · " : ""}
+                    {d.plannedGym ? "Eget gympass" : ""}
                   </div>
                 ))}
             </div>
@@ -562,6 +582,7 @@ function Calendar(props: {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <button className="btn red" onClick={() => setForm("match")}>+ Match</button>
         <button className="btn glass" onClick={() => setForm("field")}>+ Planträning</button>
+        <button className="btn glass" style={{ gridColumn: "1 / -1" }} onClick={() => setForm("gym")}>+ Eget gympass</button>
       </div>
       {form && (
         <form
@@ -572,7 +593,7 @@ function Calendar(props: {
             if (form === "match") {
               if (!opp.trim()) return;
               props.onAddMatch({ date, opponent: opp.trim() });
-            } else props.onAddField({ date, intensity });
+            } else props.onAddField(form === "gym" ? { date, kind: "gym" } : { date, intensity, kind: "team" });
             setForm(null);
             setOpp("");
           }}
@@ -586,7 +607,7 @@ function Calendar(props: {
               <label htmlFor="o">Motstånd</label>
               <input id="o" className="input" placeholder="Vilket lag möter ni?" value={opp} onChange={(e) => setOpp(e.target.value)} />
             </div>
-          ) : (
+          ) : form === "gym" ? null : (
             <div className="field">
               <label>Hur tuff?</label>
               <div className="chips">
@@ -723,7 +744,7 @@ const HISTORY = (() => {
   // Exempel: bästa set i knäböj de senaste åtta veckorna och pass per vecka.
   const squat = [52.5, 55, 55, 57.5, 60, 60, 62.5, 65];
   const perWeek = [2, 3, 2, 3, 1, 3, 2, 3];
-  const perMd: Record<string, number> = { "MD-4": 7, "MD-3": 2, "MD-2": 6, "MD-1": 4, "MD+1": 3, "MD+2": 5, UTV: 2 };
+  const perMd: Record<string, number> = { "MD+1": 8, "MD+2": 7, "MD-2": 7, "MD-1": 6, Extra: 2, UTV: 3 };
   return { squat, perWeek, perMd };
 })();
 

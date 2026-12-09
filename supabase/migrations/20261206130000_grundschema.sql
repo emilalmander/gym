@@ -95,6 +95,9 @@ create table public.matches (
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   match_date date not null,
   opponent text not null check (char_length(opponent) between 1 and 80),
+  -- Spelade lite eller inte alls: dagen efter blir ett extra tungt pass i
+  -- stället för vila. Individuellt och privat.
+  played_little boolean not null default false,
   created_at timestamptz not null default now(),
   unique (id, user_id)
 );
@@ -104,6 +107,8 @@ create table public.field_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   session_date date not null,
+  -- team = planträning med laget, gym = eget planerat gympass.
+  kind text not null default 'team' check (kind in ('team', 'gym')),
   intensity text not null default 'normal' check (intensity in ('light', 'normal', 'hard')),
   created_at timestamptz not null default now()
 );
@@ -116,8 +121,9 @@ create table public.workouts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   workout_date date not null,
-  md_label text not null check (md_label ~ '^(MD|MD[+-][0-9]{1,2}|UTV)$'),
-  day_type text not null check (day_type in ('match', 'recovery', 'reload', 'main', 'power', 'activation', 'development')),
+  -- MD-etiketten räknar gympass (MD+1 = första passet efter förra matchen).
+  md_label text not null check (md_label ~ '^(MD|MD[+-][0-9]{1,2}|UTV|Vila|Extra|–)$'),
+  day_type text not null check (day_type in ('match', 'recovery', 'compensation', 'heavy', 'power', 'extra', 'explosive', 'priming', 'rest')),
   status text not null default 'active' check (status in ('active', 'done')),
   started_at timestamptz not null default now(),
   finished_at timestamptz,

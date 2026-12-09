@@ -1,190 +1,246 @@
 // =====================================================================
-// MD-modellen (matchdagsperiodisering) – ren logik utan databas eller UI.
+// MD-modellen (microdosing) – ren logik utan databas eller UI.
 //
-// MD = matchdag. MD-1 är dagen före match, MD+1 dagen efter. Varje dag får
-// en etikett och en föreslagen passtyp utifrån spelarens matcher och
-// planträningar. Allt räknas i hela dagar (svensk tid, "YYYY-MM-DD").
+// Microdosing: styrke- och fysträningen fördelas på flera korta, täta pass
+// mellan matcherna i stället för på få långa. Korta pass kan ändå vara tunga.
 //
-// Regler (se även docs/PLAN.md och tests/unit/md.test.ts):
-// 1. Matchdag → MD, inget gympass.
-// 2. Tätt mellan matcher (högst 4 dagar mellan två matcher) → bara
-//    återhämtning och aktivering. Nästa match styr etiketten.
-// 3. Annars, i den här ordningen: MD-1 aktivering, MD-2 kraft, MD+1
-//    återhämtning, MD+2 måttlig belastning, MD-3/MD-4 huvudpass.
-//    "När två etiketter krockar styr nästa match": MD-1/MD-2 vinner över
-//    MD+1/MD+2.
-// 4. Längre från match (och veckor utan match) → utvecklingsdagar enligt
-//    ett fast veckomönster.
-// 5. Aldrig två tunga dagar (huvudpass/utveckling) i rad. Den dag som har
-//    tuff planträning får ge vika, annars den senare.
-// 6. Tuff planträning samma dag → undvik tung underkropp.
+// MD = matchdag. VIKTIGT: MD+1, MD+2, MD-2 och MD-1 räknar GYMPASS, inte
+// kalenderdagar:
+//   MD+1  första passet efter förra matchen   – tung styrka, 30–45 min
+//   MD+2  andra passet efter förra matchen    – kraft och assistans, 20–25 min
+//   MD-2  näst sista passet före nästa match  – explosivt helkropp, ~15 min
+//   MD-1  sista passet före nästa match       – priming, ~10 min, 2–3 övningar
+//
+// Regler (se docs/PLAN.md och tests/unit/md.test.ts):
+// 1. Matchdatumen bestämmer cykeln. Passen placeras relativt matcherna, inte
+//    på fasta veckodagar.
+// 2. Dagen efter en match är alltid återhämtningsdag. Den som spelade lite
+//    eller inte alls kan i stället köra ett extra tungt pass den dagen
+//    (individuell justering, cykeln för laget ändras inte).
+// 3. Passdagar är dagar med planträning eller eget gympass. Har spelaren inte
+//    lagt in någon träning mellan två matcher räknas alla dagar. Utan match
+//    och utan inlagd träning räknas måndag, tisdag, torsdag och fredag.
+// 4. Bakifrån: sista passdagen före nästa match är MD-1, den näst sista MD-2.
+//    Framifrån (efter återhämtningsdagen): MD+1 och MD+2. Räcker inte passen
+//    till styr nästa match: 1 pass = MD-1, 2 = MD-2 och MD-1,
+//    3 = MD+1, MD-2 och MD-1.
+// 5. Pass däremellan (MD+3 …) blir korta extrapass med skadeförebyggande och
+//    individuella svagheter. Vid långa uppehåll (minst 9 dagar mellan
+//    matcherna) varvas tunga pass och kraftpass.
+// 6. Utan match i närheten (försäsong, uppehåll) blir passen utvecklingspass
+//    (UTV) som varvar tung styrka och kraft, med början varje vecka.
+// 7. Tuff planträning samma dag som ett tungt pass → undvik tung underkropp.
 // =====================================================================
 import { addDays, daysBetween, weekStartISO } from "@/lib/dates";
 
-export type DayType = "match" | "recovery" | "reload" | "main" | "power" | "activation" | "development";
+export type DayType =
+  | "match"
+  | "recovery"
+  | "compensation"
+  | "heavy"
+  | "power"
+  | "extra"
+  | "explosive"
+  | "priming"
+  | "rest";
 
 export type FieldIntensity = "light" | "normal" | "hard";
 
-export type MatchInput = { date: string; opponent?: string | null };
-export type FieldInput = { date: string; intensity: FieldIntensity };
+/** playedLittle: spelade lite eller inte alls. Styr dagen efter matchen. */
+export type MatchInput = { date: string; opponent?: string | null; playedLittle?: boolean | null };
+/** Planträning med laget (team) eller ett eget gympass som spelaren planerat (gym). */
+export type FieldInput = { date: string; intensity?: FieldIntensity; kind?: "team" | "gym" };
 
 export type MdDay = {
   date: string;
-  /** "MD", "MD-2", "MD+1" eller "UTV" (utvecklingsdag utan match i närheten). */
+  /** "MD", "MD+1", "MD+2", "MD+3", "MD-2", "MD-1", "UTV", "Vila", "Extra" eller "" (ingen etikett). */
   label: string;
-  /** Den andra etiketten när två krockar, t.ex. "MD+1" när dagen också är MD-1. */
-  extraLabel: string | null;
   type: DayType;
-  /** Dagar till nästa match (0 på matchdagen), null om ingen inom horisonten. */
+  /** Har dagen ett gympass? */
+  session: boolean;
+  /** Dagar till nästa match, null om ingen. */
   dNext: number | null;
-  /** Dagar sedan förra matchen, null om ingen inom horisonten. */
+  /** Dagar sedan förra matchen, null om ingen. */
   dPrev: number | null;
-  /** Tätt mellan matcher (högst 4 dagar). */
+  /** Färre än fyra passdagar mellan matcherna. */
   compressed: boolean;
-  /** Motstånd den här dagen (flera vid dubbelmatch). */
   opponents: string[];
   /** Hårdaste planträningen den här dagen. */
   field: FieldIntensity | null;
-  /** Tuff planträning samma dag: föreslå inte tung underkropp. */
+  /** Eget gympass inlagt den här dagen. */
+  plannedGym: boolean;
+  /** Tuff planträning samma dag som ett tungt pass. */
   avoidHeavyLowerBody: boolean;
-  /** Passtypen sänktes för att undvika två tunga dagar i rad. */
-  eased: boolean;
 };
 
-/** Högst så här många dagar mellan två matcher räknas som tätt. */
-export const COMPRESSED_GAP = 4;
-/** Så långt bakåt och framåt letar vi efter matcher. */
-const HORIZON = 14;
-/** Etiketten MD±n visas bara inom en vecka från en match. */
-const LABEL_RANGE = 7;
-
-export const DAY_TYPES: Record<DayType, { name: string; short: string; heavy: boolean; gym: boolean }> = {
-  match: { name: "Matchdag", short: "Match", heavy: false, gym: false },
-  recovery: { name: "Återhämtning", short: "Återhämtning", heavy: false, gym: true },
-  reload: { name: "Måttlig styrka", short: "Måttlig", heavy: false, gym: true },
-  main: { name: "Huvudpass", short: "Huvudpass", heavy: true, gym: true },
-  power: { name: "Kraft och explosivitet", short: "Kraft", heavy: false, gym: true },
-  activation: { name: "Kort aktivering", short: "Aktivering", heavy: false, gym: true },
-  development: { name: "Utvecklingspass", short: "Utveckling", heavy: true, gym: true },
+export const DAY_TYPES: Record<DayType, { name: string; short: string; minutes: string | null; session: boolean; heavy: boolean }> = {
+  match: { name: "Matchdag", short: "Match", minutes: null, session: false, heavy: false },
+  recovery: { name: "Återhämtning", short: "Vila", minutes: null, session: false, heavy: false },
+  compensation: { name: "Extra tung styrka", short: "Extra", minutes: "30–45 min", session: true, heavy: true },
+  heavy: { name: "Tung styrka", short: "Tung", minutes: "30–45 min", session: true, heavy: true },
+  power: { name: "Kraft och assistans", short: "Kraft", minutes: "20–25 min", session: true, heavy: false },
+  extra: { name: "Extrapass", short: "Extra", minutes: "15–20 min", session: true, heavy: false },
+  explosive: { name: "Explosivt helkropp", short: "Explosivt", minutes: "ca 15 min", session: true, heavy: false },
+  priming: { name: "Priming", short: "Priming", minutes: "ca 10 min", session: true, heavy: false },
+  rest: { name: "Inget gympass", short: "–", minutes: null, session: false, heavy: false },
 };
 
-/** Fast mönster för utvecklingsdagar (måndag = 0). Tunga dagar varvas med måttliga. */
-const DEVELOPMENT_WEEK: DayType[] = ["development", "reload", "development", "reload", "development", "reload", "recovery"];
+/** Minst så här många dagar mellan matcherna räknas som ett långt uppehåll. */
+export const LONG_GAP = 9;
+/** Längre än så här mellan matcherna: passen i mitten heter UTV i stället för MD+n. */
+const LABEL_GAP = 14;
 
 const FIELD_RANK: Record<FieldIntensity, number> = { light: 0, normal: 1, hard: 2 };
 
-function weekdayIndex(iso: string): number {
-  return daysBetween(weekStartISO(iso), iso);
+type Plan = { label: string; type: DayType; compressed?: boolean };
+
+function range(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
 }
 
-function uniqueSorted(dates: string[]): string[] {
-  return [...new Set(dates.map((d) => d.slice(0, 10)))].sort();
+/** Utvecklingspass: tung styrka och kraft varvas, med början på veckans första passdag. */
+function alternate(days: string[]): DayType[] {
+  let week = "";
+  let i = 0;
+  return days.map((d) => {
+    const w = weekStartISO(d);
+    if (w !== week) {
+      week = w;
+      i = 0;
+    }
+    return i++ % 2 === 0 ? "heavy" : "power";
+  });
 }
 
-/** Etikett och passtyp för en dag, utan hänsyn till dagarna runt omkring (regel 1–4). */
-function baseDay(date: string, matchDates: string[]): Omit<MdDay, "opponents" | "field" | "avoidHeavyLowerBody" | "eased"> {
-  let dNext: number | null = null;
-  let dPrev: number | null = null;
-  for (const m of matchDates) {
-    const diff = daysBetween(date, m);
-    if (diff >= 0 && diff <= HORIZON && (dNext === null || diff < dNext)) dNext = diff;
-    if (diff <= 0 && -diff <= HORIZON && (dPrev === null || -diff < dPrev)) dPrev = -diff;
+/** Passdagarna i ett segment. `prev`/`next` är null när det saknas match på den sidan. */
+function planSegment(candidates: string[], prev: string | null, next: string | null): Map<string, Plan> {
+  const out = new Map<string, Plan>();
+  const n = candidates.length;
+  if (!prev && !next) {
+    alternate(candidates).forEach((type, i) => out.set(candidates[i], { label: "UTV", type }));
+    return out;
   }
 
-  if (dNext === 0) {
-    return { date, label: "MD", extraLabel: null, type: "match", dNext, dPrev: 0, compressed: false };
-  }
+  const gap = prev && next ? daysBetween(prev, next) : Infinity;
+  const compressed = Boolean(prev && next) && n < 4;
 
-  const nextLabel = dNext !== null ? `MD-${dNext}` : null;
-  const prevLabel = dPrev !== null ? `MD+${dPrev}` : null;
-  const compressed = dNext !== null && dPrev !== null && dNext + dPrev <= COMPRESSED_GAP;
+  // Bakifrån: MD-2 och MD-1 före nästa match.
+  const tailPlans: Plan[] = next ? [{ label: "MD-2", type: "explosive" }, { label: "MD-1", type: "priming" }] : [];
+  const tail = tailPlans.slice(tailPlans.length - Math.min(n, tailPlans.length));
+  const rest = candidates.slice(0, n - tail.length);
+  // Framifrån: MD+1 och MD+2 efter förra matchen.
+  const headPlans: Plan[] = prev ? [{ label: "MD+1", type: "heavy" }, { label: "MD+2", type: "power" }] : [];
+  const head = headPlans.slice(0, Math.min(rest.length, headPlans.length));
+  const middle = rest.slice(head.length);
 
-  if (compressed) {
-    return {
-      date,
-      label: nextLabel!,
-      extraLabel: prevLabel,
-      type: dNext === 1 ? "activation" : "recovery",
-      dNext,
-      dPrev,
-      compressed,
-    };
-  }
+  head.forEach((p, i) => out.set(rest[i], { ...p, compressed }));
+  tail.forEach((p, i) => out.set(candidates[n - tail.length + i], { ...p, compressed }));
 
-  const near = (d: number | null, max: number) => d !== null && d <= max;
-  let type: DayType;
-  let label: string;
-  let extraLabel: string | null = null;
-
-  if (near(dNext, 2)) {
-    type = dNext === 1 ? "activation" : "power";
-    label = nextLabel!;
-    if (near(dPrev, 2)) extraLabel = prevLabel;
-  } else if (near(dPrev, 2)) {
-    type = dPrev === 1 ? "recovery" : "reload";
-    label = prevLabel!;
-    if (near(dNext, 4)) extraLabel = nextLabel;
-  } else if (near(dNext, 4)) {
-    type = "main";
-    label = nextLabel!;
+  const label = (i: number) => (!prev || gap > LABEL_GAP ? "UTV" : `MD+${head.length + i + 1}`);
+  if (gap >= LONG_GAP) {
+    // Långt uppehåll: varva tungt och kraft. Sista passet före MD-2 är ett lätt extrapass.
+    // Efter MD+2 (kraft) kommer ett tungt pass, sedan kraft, och så vidare.
+    const types: DayType[] = prev ? middle.map((_, i) => (i % 2 === 0 ? "heavy" : "power")) : alternate(middle);
+    middle.forEach((d, i) => out.set(d, { label: label(i), type: next && i === middle.length - 1 ? "extra" : types[i] }));
   } else {
-    type = DEVELOPMENT_WEEK[weekdayIndex(date)];
-    label = near(dNext, LABEL_RANGE) ? nextLabel! : near(dPrev, LABEL_RANGE) ? prevLabel! : "UTV";
+    middle.forEach((d, i) => out.set(d, { label: label(i), type: "extra" }));
   }
-
-  return { date, label, extraLabel, type, dNext, dPrev, compressed };
+  return out;
 }
 
 /**
- * MD-plan för `count` dagar från och med `from`. Matcher och planträningar
+ * MD-plan för `count` dagar från och med `from`. Matcher och träningar
  * utanför perioden räknas också, så att etiketterna blir rätt vid kanterna.
  */
 export function planDays(from: string, count: number, matches: MatchInput[], fieldSessions: FieldInput[] = []): MdDay[] {
-  const matchDates = uniqueSorted(matches.map((m) => m.date));
+  const to = addDays(from, count - 1);
+
+  const matchDates = [...new Set(matches.map((m) => m.date.slice(0, 10)))].sort();
   const opponentsByDate = new Map<string, string[]>();
+  const playedLittle = new Map<string, boolean>();
   for (const m of matches) {
     const d = m.date.slice(0, 10);
     const list = opponentsByDate.get(d) ?? [];
     if (m.opponent) list.push(m.opponent);
     opponentsByDate.set(d, list);
+    // Dubbelmatch samma dag: räknas som "spelade lite" bara om det gäller båda.
+    playedLittle.set(d, (playedLittle.get(d) ?? true) && Boolean(m.playedLittle));
   }
+
   const fieldByDate = new Map<string, FieldIntensity>();
+  const gymDates = new Set<string>();
   for (const f of fieldSessions) {
     const d = f.date.slice(0, 10);
+    if (f.kind === "gym") {
+      gymDates.add(d);
+      continue;
+    }
+    const intensity = f.intensity ?? "normal";
     const prev = fieldByDate.get(d);
-    if (!prev || FIELD_RANK[f.intensity] > FIELD_RANK[prev]) fieldByDate.set(d, f.intensity);
+    if (!prev || FIELD_RANK[intensity] > FIELD_RANK[prev]) fieldByDate.set(d, intensity);
+  }
+  const isTrainingDay = (d: string) => fieldByDate.has(d) || gymDates.has(d);
+
+  // Segment: före första matchen, mellan varje par av matcher och efter sista.
+  const bounds: [string | null, string | null][] = [];
+  if (matchDates.length === 0) bounds.push([null, null]);
+  else {
+    bounds.push([null, matchDates[0]]);
+    for (let i = 0; i < matchDates.length - 1; i++) bounds.push([matchDates[i], matchDates[i + 1]]);
+    bounds.push([matchDates.at(-1)!, null]);
   }
 
-  // Räkna med en marginal på en vecka åt båda hållen, så att regel 5 ger
-  // samma svar oavsett vilket fönster man tittar på.
-  const pad = 7;
-  const start = addDays(from, -pad);
-  const days: MdDay[] = [];
-  for (let i = 0; i < count + pad * 2; i++) {
-    const date = addDays(start, i);
-    const base = baseDay(date, matchDates);
+  const plans = new Map<string, Plan>();
+  for (const [prev, next] of bounds) {
+    // Öppna segment börjar/slutar på hela veckor, så att varvningen blir densamma oavsett fönster.
+    const segStart = prev ? addDays(prev, 1) : addDays(weekStartISO(from), -7);
+    const segEnd = next ? addDays(next, -1) : addDays(weekStartISO(to), 13);
+    if (segStart > segEnd || segEnd < from || segStart > to) continue;
+
+    // Regel 2: dagen efter matchen.
+    let first = segStart;
+    if (prev) {
+      plans.set(segStart, playedLittle.get(prev) ? { label: "Extra", type: "compensation" } : { label: "Vila", type: "recovery" });
+      first = addDays(segStart, 1);
+    }
+    if (first > segEnd) continue;
+
+    // Regel 3: passdagar.
+    const days = range(first, segEnd);
+    const training = days.filter(isTrainingDay);
+    // Utan inlagd träning: alla dagar mellan två matcher, annars mån, tis, tor och fre.
+    const candidates =
+      training.length > 0 ? training : prev && next ? days : days.filter((d) => [0, 1, 3, 4].includes(daysBetween(weekStartISO(d), d)));
+
+    for (const [d, p] of planSegment(candidates, prev, next)) plans.set(d, p);
+  }
+
+  return range(from, to).map((date) => {
+    let dNext: number | null = null;
+    let dPrev: number | null = null;
+    for (const m of matchDates) {
+      const diff = daysBetween(date, m);
+      if (diff >= 0 && (dNext === null || diff < dNext)) dNext = diff;
+      if (diff <= 0 && (dPrev === null || -diff < dPrev)) dPrev = -diff;
+    }
+    const plan: Plan = dNext === 0 ? { label: "MD", type: "match" } : (plans.get(date) ?? { label: "", type: "rest" });
     const field = fieldByDate.get(date) ?? null;
-    days.push({
-      ...base,
+    return {
+      date,
+      label: plan.label,
+      type: plan.type,
+      session: DAY_TYPES[plan.type].session,
+      dNext,
+      dPrev,
+      compressed: Boolean(plan.compressed),
       opponents: opponentsByDate.get(date) ?? [],
       field,
-      avoidHeavyLowerBody: field === "hard" && DAY_TYPES[base.type].gym && base.type !== "recovery" && base.type !== "activation",
-      eased: false,
-    });
-  }
-
-  // Regel 5: aldrig två tunga dagar i rad.
-  for (let i = 1; i < days.length; i++) {
-    const a = days[i - 1];
-    const b = days[i];
-    if (!DAY_TYPES[a.type].heavy || !DAY_TYPES[b.type].heavy) continue;
-    // Behåll den dag som inte har tuff planträning. Annars behålls den första.
-    const ease = a.avoidHeavyLowerBody && !b.avoidHeavyLowerBody ? a : b;
-    ease.type = "reload";
-    ease.eased = true;
-  }
-
-  return days.slice(pad, pad + count);
+      plannedGym: gymDates.has(date),
+      avoidHeavyLowerBody: field === "hard" && DAY_TYPES[plan.type].heavy,
+    };
+  });
 }
 
 /** Måndag–söndag för veckan som innehåller `date`. */
@@ -201,31 +257,30 @@ export function mdForDate(date: string, matches: MatchInput[], fieldSessions: Fi
 export function dayPurpose(day: MdDay): string {
   switch (day.type) {
     case "match":
-      return "Inget gympass. Uppvärmning och aktivering inför matchen.";
+      return "Inget gympass. Uppvärmningen är en del av träningen: hopp och landning, aktivering och axel.";
     case "recovery":
-      return day.compressed
-        ? "Tätt mellan matcherna. Rörlighet och lätt cykel."
-        : "Rörlighet och lätt cykel. Kompensationspass om du spelade lite.";
-    case "reload":
-      return day.eased ? "Måttlig styrka, så att du inte har två tunga dagar i rad." : "Måttlig styrka och teknik.";
-    case "main":
-      return "Veckans tyngsta pass: tung styrka och excentriskt.";
+      return "Återhämtningsdag. Rörlighet, rehab, massage eller lugn cykel.";
+    case "compensation":
+      return "Du spelade lite i matchen, så du kan köra ett extra tungt pass idag.";
+    case "heavy":
+      return "Tung helkroppsstyrka. Få men tunga set med hög kvalitet.";
     case "power":
-      return "Hopp, kast och snabba lyft. Måttlig volym.";
-    case "activation":
-      return day.compressed && day.dPrev === 1
-        ? "Dagen efter och dagen före match: rörlighet och kort aktivering."
-        : "Kort aktivering, ungefär 20 minuter. Inget tungt.";
-    case "development":
-      return "Ingen match nära. Utvecklingspass med mer belastning.";
+      return "Explosiva lyft och kompletterande styrka. Fart och kvalitet i varje rep.";
+    case "extra":
+      return "Kort extrapass: skadeförebyggande och dina egna svagheter.";
+    case "explosive":
+      return "Laddade hopp, medicinboll och explosiva helkroppsrörelser. Ingen trötthet.";
+    case "priming":
+      return "Två–tre explosiva övningar med mycket låg volym. Väck nervsystemet inför matchen.";
+    case "rest":
+      return "Inget gympass planerat.";
   }
 }
 
-/** Sorteringsordning för statistik per MD-dag: MD-4 … MD-1, MD, MD+1, MD+2, övrigt. */
+/** Sorteringsordning för statistik per MD-dag: MD+1, MD+2, MD+3 …, MD-2, MD-1, Extra, UTV. */
 export function mdSortKey(label: string): number {
-  if (label === "MD") return 0;
   const m = /^MD([+-])(\d+)$/.exec(label);
-  if (!m) return 100;
+  if (!m) return label === "Extra" ? 50 : label === "UTV" ? 60 : 100;
   const n = Number(m[2]);
-  return m[1] === "-" ? -n : 10 + n;
+  return m[1] === "+" ? n : 40 - n;
 }

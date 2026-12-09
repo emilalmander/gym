@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+/* =====================================================================
+   GAMEPLAN GYM – designsystem (glastema i rött och svart)
+   Samma byggstenar som GAMEPLAN (glas, knappar med djup, kort), men med
+   svart bakgrund, rött som primärfärg och orange som andrafärg.
+   MD-dagarna har egna färger (--color-md-*). Se docs/DESIGN.md.
+   ===================================================================== */
+
+@theme {
+  --color-bg: #070405;
+  --color-surface: rgb(46 18 22 / 0.55);
+  --color-surface-2: rgb(90 34 42 / 0.42);
+  --color-surface-3: rgb(120 48 58 / 0.42);
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-line-strong: rgb(255 255 255 / 0.18);
+  --color-text: #f7f1f2;
+  --color-muted: #c3aeb1;
+  --color-faint: #8b7175;
+
+  --color-red: #ff3346;
+  --color-red-soft: rgb(255 51 70 / 0.15);
+  --color-orange: #ff8a3d;
+  --color-orange-soft: rgb(255 138 61 / 0.15);
+  --color-sky: #5cc8ff;
+  --color-sky-soft: rgb(92 200 255 / 0.14);
+  --color-amber: #ffc247;
+  --color-amber-soft: rgb(255 194 71 / 0.14);
+  --color-ok: #9ff0c4;
+  --color-ok-soft: rgb(159 240 196 / 0.12);
+  --color-danger: #ff8a95;
+  --color-danger-soft: rgb(255 138 149 / 0.14);
+
+  /* MD-dagarnas färger */
+  --color-md-match: #ff3346;
+  --color-md-main: #ff5a5f;
+  --color-md-development: #d9dde6;
+  --color-md-power: #ff8a3d;
+  --color-md-reload: #ff9aa8;
+  --color-md-activation: #ffc247;
+  --color-md-recovery: #5cc8ff;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow), var(--font-inter), ui-sans-serif, sans-serif;
+
+  --radius-card: 1.375rem;
+}
+
+:root {
+  color-scheme: dark;
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08) 0%, rgb(255 255 255 / 0.015) 55%, rgb(255 255 255 / 0) 100%);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 0.13);
+  --glass-lift: 0 22px 44px -22px rgb(0 0 0 / 0.75), 0 3px 10px rgb(0 0 0 / 0.22);
+  --glass-blur: blur(22px) saturate(160%);
+}
+
+html {
+  background: var(--color-bg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+}
+
+/* ------------------------------------------------------------------ Bakgrund */
+.scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #2a0a10 0%, #12060a 45%, #070405 100%);
+}
+.scene-glow { position: absolute; border-radius: 9999px; }
+.scene-glow-1 { width: 70vmax; height: 70vmax; left: -30vmax; top: -34vmax; background: radial-gradient(circle, rgb(255 51 70 / 0.26), transparent 62%); }
+.scene-glow-2 { width: 60vmax; height: 60vmax; right: -30vmax; bottom: -30vmax; background: radial-gradient(circle, rgb(255 138 61 / 0.13), transparent 62%); }
+/* Gummigolv: diskreta plattor längst ner */
+.scene-floor {
+  position: absolute;
+  left: 50%;
+  bottom: -4vh;
+  width: 170vmax;
+  height: 60vh;
+  transform: translateX(-50%) perspective(900px) rotateX(66deg);
+  transform-origin: 50% 100%;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(rgb(255 51 70 / 0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 51 70 / 0.5) 1px, transparent 1px);
+  background-size: 120px 120px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.5) 40%, transparent 75%);
+  mask-image: linear-gradient(to top, #000 0%, rgb(0 0 0 / 0.5) 40%, transparent 75%);
+}
+
+/* ------------------------------------------------------------------ Glas */
+@utility glass {
+  background-image: var(--glass-sheen);
+  background-color: var(--color-surface);
+  border-color: var(--color-line);
+  box-shadow: var(--glass-edge), var(--glass-lift);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@utility glass-bar {
+  background-color: rgb(12 5 7 / 0.6);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@utility btn-red {
+  background-image: linear-gradient(180deg, #ff6474 0%, #ff3346 50%, #d91d33 100%);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), inset 0 -2px 0 rgb(0 0 0 / 0.15), 0 12px 26px -12px rgb(255 51 70 / 0.8);
+}
+@utility btn-orange {
+  background-image: linear-gradient(180deg, #ffab73 0%, #ff8a3d 50%, #e86b1f 100%);
+  color: #1f0a00;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), inset 0 -2px 0 rgb(0 0 0 / 0.14), 0 12px 26px -12px rgb(255 138 61 / 0.75);
+}
+@utility btn-glass {
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.035));
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line-strong);
+  box-shadow: var(--glass-edge), 0 8px 20px -12px rgb(0 0 0 / 0.6);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@layer base {
+  /* Alla ytor som använder ytfärgen blir frostat glas: suddig bakgrund,
+     svag glans uppifrån, ljuskant och mjuk skugga. Utilities vinner över detta. */
+  .bg-surface,
+  .bg-surface-2 {
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  .bg-surface {
+    background-image: var(--glass-sheen);
+    box-shadow: var(--glass-edge), var(--glass-lift);
+  }
+  .bg-surface-2 {
+    box-shadow: var(--glass-edge);
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px; /* undviker zoom i iOS */
+  }
+  select option,
+  select optgroup {
+    background: #1c0b0f;
+  }
+  /* Låt aldrig långt innehåll i ett grid tvinga fram horisontell scroll. */
+  :where(.grid) > * {
+    min-width: 0;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --color-surface: rgb(34 14 18 / 0.94);
+    --color-surface-2: rgb(60 24 30 / 0.95);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --color-surface: #22100f;
+    --color-surface-2: #331619;
+    --color-surface-3: #4a2026;
+    --glass-blur: none;
+  }
+}
+
+/* Diskret färgnyans per kategori (ListLink med tint, inspirationskort). */
+.tinted {
+  border-left: 3px solid color-mix(in srgb, var(--tint) 75%, transparent) !important;
+  background-image:
+    linear-gradient(100deg, color-mix(in srgb, var(--tint) 13%, transparent), transparent 62%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.02)) !important;
+}
+
+/* Tomt fält som måste fyllas i: skakar till och blinkar rött (se EmptyFieldNudge). */
+@keyframes nudge-shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-7px); }
+  30% { transform: translateX(6px); }
+  45% { transform: translateX(-5px); }
+  60% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+@keyframes nudge-flash {
+  0% { border-color: var(--color-danger); box-shadow: 0 0 0 3px rgb(255 92 92 / 0.35); background-color: rgb(255 92 92 / 0.12); }
+  100% { box-shadow: 0 0 0 0 rgb(255 92 92 / 0); }
+}
+.nudge {
+  animation: nudge-shake 0.42s ease-in-out, nudge-flash 0.9s ease-out;
+  border-color: var(--color-danger) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nudge { animation: nudge-flash 0.9s ease-out; }
+}
+
+::selection {
+  background: var(--color-red);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-red);
+  outline-offset: 2px;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

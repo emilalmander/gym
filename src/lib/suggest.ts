@@ -343,7 +343,7 @@ export function suggestSession(input: SuggestInput): Suggestion {
 }
 
 /** "3 × 6–8 · 2 reps kvar" */
-export function describePrescription(p: Prescription, perSide = false): string {
+export function describePrescription(p: Pick<Prescription, "sets" | "reps" | "rir"> & Partial<Prescription>, perSide = false): string {
   const reps = `${p.sets} × ${p.reps}${perSide ? " per sida" : ""}`;
   return p.rir === null ? reps : `${reps} · ${p.rir} reps kvar`;
 }

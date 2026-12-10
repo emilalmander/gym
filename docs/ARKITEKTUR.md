@@ -96,20 +96,28 @@ personlig data, bara statiska filer och en offlinesida.
 | `workout_exercises` | Övning (slug), ordning, källa (bas, fokus, block), mål för set/reps/RIR. |
 | `workout_sets` | Klientens id, setnummer, vikt, reps, RIR. Unikt per övning och setnummer. |
 | `wellness_checks` | Sömn, ömhet, energi 1–5. En rad per dag. |
+| `session_templates` | Sparade pass: namn, kategori, anteckning, övningar (jsonb, 1–30 st med slug, set, reps, RIR). Bara ägaren. |
+| `template_shares` | Tränarens delning av ett eget pass till en grupp (`member_id` null = hela gruppen) eller en spelare. |
 | `groups`, `group_members` | Tränarens grupper och spelarens delningsval (`share_sessions`, `share_focus`). |
 
 Alla barn har sammansatta främmande nycklar `(id, user_id)` mot sin förälder.
 
 Funktioner (alla `revoke` för `public` och `anon`): `join_group`, `group_overview`
 (`security definer`, kontrollerar tränaren, returnerar bara det som delas),
-`is_group_coach`, `is_group_member`, `export_my_data`, `delete_my_account`.
+`is_group_coach`, `is_group_member`, `shared_templates` (`security definer`, pass som delats
+med anroparen via en grupp den är med i), `export_my_data`, `delete_my_account`.
+
+Ett sparat pass startas som ett vanligt pass (`startWorkout`) med källan `egen`. MD-etiketten är
+dagens (eller "Extra" en dag utan gympass) och passtypen följer kategorin
+(`src/lib/templates.ts`).
 
 ## Tester
 
 - `tests/unit` – MD-modellen, passförslag, övningsbanken (varje rörelse har kroppsviktsalternativ),
   offlinekön.
-- `tests/rls` – 21 tester: utloggade når ingenting, isolering mellan spelare, främmande nycklar,
+- `tests/rls` – 29 tester: utloggade når ingenting, isolering mellan spelare, främmande nycklar,
   ingen egen tränarroll, tränaren läser inga tabeller, översikten innehåller inga hemligheter,
-  delningsval respekteras, export.
-- `scripts/e2e-smoke.mjs` – 15 steg i iPhone 13-vy från nytt konto till radering, inklusive
-  loggning utan nät och tränarens vy.
+  delningsval respekteras, export, sparade pass och tränarens delning (hela laget, enskild
+  spelare, inte efter att man lämnat, aldrig till någon utanför gruppen).
+- `scripts/e2e-smoke.mjs` – 22 steg i iPhone 13-vy från nytt konto till radering, inklusive
+  loggning utan nät, egna pass, tränarens delade pass och tränarens vy.

@@ -169,6 +169,46 @@ await check("övningsbanken: flikar per passtyp", async () => {
   await page.getByRole("heading", { name: "Källor" }).waitFor();
 });
 
+await check("Mina pass: bygg ett eget pass med kategori och spara", async () => {
+  await page.goto(`${BASE}/mina-pass`);
+  await page.getByText("Inga sparade pass än").waitFor();
+  await page.getByRole("link", { name: "+ Nytt pass" }).first().click();
+  await page.waitForURL("**/mina-pass/nytt");
+  await page.getByLabel("Namn").fill("Överkropp tisdag");
+  await page.getByRole("radio", { name: /Styrka/ }).click();
+  const picker = page.getByRole("region", { name: "Lägg till övning" });
+  await picker.getByRole("button", { name: "Lägg till Latsdrag" }).click();
+  await picker.getByLabel("Sök övning").fill("Gobletknäböj");
+  await picker.getByRole("button", { name: "Lägg till Gobletknäböj" }).click();
+  await page.getByRole("button", { name: "Spara passet" }).click();
+  await page.waitForURL(/\/mina-pass\/[0-9a-f-]{36}\?sparat=1$/);
+  await page.getByText("Passet är sparat i Mina pass.").waitFor();
+});
+
+await check("ändra set i en övning och spara ändringen", async () => {
+  await page.getByRole("button", { name: /^1 Latsdrag/ }).click();
+  await page.getByRole("button", { name: "Fler set" }).click();
+  await page.getByRole("button", { name: "Spara ändringarna" }).click();
+  await page.getByText("Sparat.").waitFor();
+  await page.reload();
+  await page.getByText(/^4 × 6–12/).waitFor();
+  await page.goto(`${BASE}/mina-pass?kategori=styrka`);
+  await page.getByRole("link", { name: /Överkropp tisdag/ }).waitFor();
+});
+
+await check("starta det sparade passet med en ändring – och avbryt", async () => {
+  await page.getByRole("link", { name: /Överkropp tisdag/ }).click();
+  await page.getByRole("button", { name: /^2 Gobletknäböj/ }).click();
+  await page.getByRole("button", { name: "Ta bort Gobletknäböj" }).click();
+  await page.getByRole("button", { name: "Starta med ändringarna" }).click();
+  await page.waitForURL(/\/pass\/[0-9a-f-]{36}$/);
+  await page.getByText(/^0 av 4 set$/).waitFor();
+  assert.equal(await page.getByText("Gobletknäböj").count(), 0, "borttagen övning är inte med");
+  await page.getByRole("button", { name: "Avbryt passet" }).click();
+  await page.getByRole("button", { name: "Ja, radera passet" }).click();
+  await page.waitForURL("**/hem");
+});
+
 await check("gå med i laget och dela antal pass", async () => {
   await page.goto(`${BASE}/profil/lag`);
   await page.getByLabel(/Kod/).fill("TEST-2345");
@@ -192,6 +232,47 @@ await check("tränaren ser antal pass men inte anteckningar eller mående", asyn
   assert.ok(!html.includes("Kändes bra"), "anteckningen syns inte för tränaren");
   assert.ok(!html.includes("HEMLIG"), "hemliga testdata syns inte");
   await coach.close();
+});
+
+await check("tränaren gör ett pass och ger det till en spelare", async () => {
+  const coach = await browser.newContext({ ...devices["iPhone 13"], locale: "sv-SE" });
+  const cp = await coach.newPage();
+  cp.on("pageerror", (e) => errors.push(e.message));
+  await cp.goto(`${BASE}/logga-in`);
+  await cp.getByLabel("E-post").fill("tranare@gym.test");
+  await cp.getByLabel("Lösenord").fill("gameplan123");
+  await cp.getByRole("button", { name: "Logga in" }).click();
+  await cp.waitForURL("**/tranare");
+  await cp.getByRole("link", { name: "Pass", exact: true }).click();
+  await cp.getByRole("link", { name: "+ Nytt pass" }).first().click();
+  await cp.getByLabel("Namn").fill("Power från tränaren");
+  await cp.getByRole("radio", { name: /Power/ }).click();
+  const picker = cp.getByRole("region", { name: "Lägg till övning" });
+  await picker.getByRole("button", { name: /^Lägg till / }).first().click();
+  await picker.getByRole("button", { name: /^Lägg till / }).nth(1).click();
+  await cp.getByRole("button", { name: "Spara passet" }).click();
+  await cp.getByText(/Välj nedan vilka som ska få det/).waitFor();
+  const group = cp.getByRole("radiogroup", { name: "Dela med F15 Testlaget" });
+  await group.getByRole("radio", { name: "Välj spelare" }).click();
+  await cp.getByRole("checkbox", { name: "Testa #7" }).check();
+  await cp.getByRole("button", { name: "Spara val" }).click();
+  await cp.getByText("Delat.").waitFor();
+  await coach.close();
+});
+
+await check("spelaren ser tränarens pass, ändrar och sparar en egen kopia", async () => {
+  await page.goto(`${BASE}/hem`);
+  await page.getByText(/1 från tränaren/).click();
+  await page.getByRole("link", { name: /Från tränaren/ }).click();
+  await page.getByRole("link", { name: /Power från tränaren/ }).click();
+  await page.getByText(/Från tränaren till dig/).waitFor();
+  await page.getByRole("button", { name: /^1 / }).click();
+  await page.getByRole("button", { name: "Fler set" }).click();
+  await page.getByRole("button", { name: "Starta med ändringarna" }).waitFor();
+  await page.getByRole("button", { name: "Spara som mitt eget pass" }).click();
+  await page.waitForURL(/\/mina-pass\/[0-9a-f-]{36}\?sparat=1$/);
+  await page.goto(`${BASE}/mina-pass`);
+  await page.getByRole("link", { name: /Power från tränaren/ }).waitFor();
 });
 
 await check("exportera data", async () => {

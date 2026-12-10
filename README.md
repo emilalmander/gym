@@ -28,6 +28,13 @@ för den som spelade lite. Se [docs/PLAN.md](docs/PLAN.md).
   sparas direkt och ligger i en kö i telefonen om nätet går – skickas när det kommer tillbaka.
   Inga popup-fönster under passet. Avsluta med ansträngning 1–10 och en anteckning (frivilligt).
 - **Utveckling:** pass per vecka, tyngsta set per övning som kurva, pass per MD-dag och historik.
+- **Mina pass:** bygg egna pass med övningar från banken, spara dem i kategorier (Styrka MD+1,
+  Power MD+2, Explosivt MD-2, Priming MD-1, Bål, Skadeförebyggande, Rörlighet, Eget) och starta
+  dem. Före start kan man ändra set, reps, reps kvar, byta, flytta eller ta bort övningar –
+  för just det passet eller sparat.
+- **Pass från tränaren:** tränaren gör pass och delar dem med hela laget eller enskilda spelare.
+  Spelaren ser dem under "Från tränaren", kan köra dem som de är, ändra innan start eller spara
+  en egen kopia. Tränarens original ändras aldrig.
 - **Övningsbank** (versionerad i kod) och fem **skadeförebyggande block** med källor: axel, knä
   och landning, baksida lår, ljumske, fotled.
 - **Lag:** tränaren skapar en grupp och delar en kod. Spelaren väljer själv om tränaren får se
@@ -107,6 +114,10 @@ npm run dev                 # http://localhost:3000
   det spelaren delar just nu.
 - Utloggade (`anon`) har inga rättigheter till tabeller eller funktioner. Nya funktioner får
   automatiskt `execute` borttaget för `public` och `anon`.
+- Sparade pass är privata. Spelaren läser tränarens delade pass bara via
+  `shared_templates()` (`security definer`), som kräver att spelaren är med i gruppen just nu
+  och att passet är delat med hela gruppen eller just den spelaren. Tränaren kan bara dela till
+  sina egna grupper och till spelare som är med i dem.
 - Mående är hälsodata: frivilligt, en rad per dag, delas aldrig och ingår i export och radering.
 - Ingen kroppsvikt, inga kalorier, inga topplistor. Förslagen är inte medicinska råd.
 

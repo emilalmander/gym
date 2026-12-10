@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType, type SVGProps } from "react";
-import { BarbellIcon, BoardIcon, CalendarIcon, ChartIcon, GridIcon, HomeIcon, ListIcon, LockIcon, TodayIcon, UserIcon } from "./icons";
+import { BarbellIcon, BoardIcon, CalendarIcon, ChartIcon, GridIcon, HomeIcon, ListIcon, LockIcon, PlanIcon, TodayIcon, UserIcon } from "./icons";
 import { cx } from "./ui";
 
 type Item = { href: string; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>>; match: string[]; text?: string };
@@ -13,6 +13,8 @@ const S = {
   kalender: { href: "/kalender", label: "Kalender", Icon: CalendarIcon, match: ["/kalender"], text: "Matcher och träningar" },
   utveckling: { href: "/utveckling", label: "Utveckling", Icon: ChartIcon, match: ["/utveckling"], text: "Kurvor och historik" },
   ovningar: { href: "/ovningar", label: "Övningar", Icon: ListIcon, match: ["/ovningar"], text: "Övningar per passtyp" },
+  pass: { href: "/mina-pass", label: "Mina pass", Icon: PlanIcon, match: ["/mina-pass"], text: "Egna pass och från tränaren" },
+  lagpass: { href: "/mina-pass", label: "Pass", Icon: PlanIcon, match: ["/mina-pass"] },
   lag: { href: "/profil/lag", label: "Mitt lag", Icon: BoardIcon, match: ["/profil/lag"], text: "Lag och delning" },
   profil: { href: "/profil", label: "Profil", Icon: UserIcon, match: ["/profil"], text: "Om dig och dina data" },
   data: { href: "/om-dina-data", label: "Om dina data", Icon: LockIcon, match: ["/om-dina-data"], text: "Vad som sparas" },
@@ -33,9 +35,9 @@ export function BottomNav({ coach = false, activeWorkoutId }: { coach?: boolean;
 
   if (coach) {
     return (
-      <nav aria-label="Huvudmeny" className={shell("w-[min(380px,calc(100%-16px))]")}>
-        <ul className="grid grid-cols-3">
-          {[S.tranare, S.ovningar, S.profil].map((item) => (
+      <nav aria-label="Huvudmeny" className={shell("w-[min(440px,calc(100%-16px))]")}>
+        <ul className="grid grid-cols-4">
+          {[S.tranare, S.lagpass, S.ovningar, S.profil].map((item) => (
             <li key={item.href}>
               <NavItem item={item} active={isIn(pathname, item)} />
             </li>
@@ -137,6 +139,7 @@ function AllPages({ onClose, activeWorkoutId }: { onClose: () => void; activeWor
     activeWorkoutId
       ? { href: `/pass/${activeWorkoutId}`, label: "Passet", Icon: BarbellIcon, match: [], text: "Fortsätt passet som pågår" }
       : { ...S.idag, label: "Starta pass", Icon: BarbellIcon, text: "Dagens förslag" },
+    S.pass,
     S.idag,
     S.kalender,
     S.utveckling,

@@ -99,3 +99,17 @@ nav.bottom svg{width:24px;height:24px}
 .num.now{background:var(--red);color:#fff}
 .num.done{background:rgb(159 240 196/.15);color:#9ff0c4}
 main{padding-bottom:140px}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:16px;border:1px solid var(--line2);background:rgb(0 0 0/.2)}
+.seg button{height:42px;border:0;border-radius:12px;background:none;color:var(--muted);font-weight:700;font-size:14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:linear-gradient(180deg,#ff6474,#ff3346 50%,#d91d33);color:#fff}
+.seg .count{font-size:12px;padding:1px 6px;border-radius:6px;background:rgb(0 0 0/.2);margin-left:4px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-left:-16px;margin-right:-16px;padding:0 16px 2px}
+.chips.scroll .chip{flex:none}
+.back{display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:13px;font-weight:600;cursor:pointer;margin-bottom:14px}
+.metabtn{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;background:none;border:0;font-weight:600;font-size:15px;cursor:pointer;padding:0}
+.btn.danger{background:rgb(255 90 95/.14);color:#ff8592;border:1px solid rgb(255 90 95/.4)}
+.btn:disabled{opacity:.45;cursor:default}
+.okmsg{font-size:14px;color:#9ff0c4;padding:10px 12px;border-radius:14px;background:rgb(159 240 196/.1);border:1px solid rgb(159 240 196/.3);margin:0}
+.plus{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--redsoft);color:var(--red);font-weight:800;font-size:18px;flex:none}
+textarea.input{resize:vertical;font:inherit;color:inherit}

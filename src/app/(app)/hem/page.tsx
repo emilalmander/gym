@@ -9,6 +9,7 @@ import { countDoneThisWeek, countDoneWorkouts, getActiveSummary, getCalendar, ge
 import { addDays, daysBetween, formatDate, greeting, todayISO, weekStartISO } from "@/lib/dates";
 import { DAY_TYPES, dayPurpose, planDays } from "@/lib/md";
 import { suggestSession } from "@/lib/suggest";
+import { getMyTemplates, getSharedTemplates } from "@/lib/data/templates";
 import { ActiveCard } from "./active-card";
 import { StartButton } from "./start-button";
 
@@ -20,7 +21,7 @@ export default async function HomePage() {
   const today = todayISO();
   const monday = weekStartISO(today);
 
-  const [{ matches, field }, active, done, doneWeek, wellness, recentRpe, onToday] = await Promise.all([
+  const [{ matches, field }, active, done, doneWeek, wellness, recentRpe, onToday, mine, shared] = await Promise.all([
     getCalendar(monday, addDays(monday, 6)),
     getActiveSummary(),
     countDoneWorkouts(),
@@ -28,6 +29,8 @@ export default async function HomePage() {
     getWellness(today),
     getRecentRpe(today),
     getWorkoutsOn(today),
+    getMyTemplates(),
+    getSharedTemplates(),
   ]);
   const input = toMdInput(matches, field);
   const week = planDays(monday, 7, input.matches, input.field);
@@ -94,6 +97,18 @@ export default async function HomePage() {
         </div>
         <WeekStrip week={week} selected={today} today={today} />
       </section>
+
+      <Link href={shared.length > 0 && mine.length === 0 ? "/mina-pass?visa=tranare" : "/mina-pass"} className="glass mt-4 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border px-5 py-4 transition hover:bg-surface-2/40">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-faint">Mina pass</p>
+          <p className="truncate font-semibold">
+            {mine.length === 0 && shared.length === 0
+              ? "Bygg och spara egna pass"
+              : [mine.length > 0 && (mine.length === 1 ? "1 sparat pass" : `${mine.length} sparade pass`), shared.length > 0 && `${shared.length} från tränaren`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <span className={buttonClass("secondary", "sm")}>Öppna</span>
+      </Link>
 
       <Card className="mt-4 flex items-center justify-between gap-3 !py-4">
         {nextMatch ? (

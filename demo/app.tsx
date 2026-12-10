@@ -1,7 +1,7 @@
 // Klickbar demo av GAMEPLAN GYM. Använder appens riktiga MD-logik,
 // övningsbank och passförslag (src/lib, src/content). Ingen databas:
 // allt ligger i minnet och försvinner när sidan laddas om.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   CATEGORY_LABEL,
@@ -18,6 +18,8 @@ import { addDays, daysBetween, formatDate, todayISO, weekStartISO } from "@/lib/
 import { EXPERIENCE, FOCUS, FOCUS_KEYS, POSITIONS, maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
 import { DAY_TYPES, dayPurpose, mdSortKey, planDays, type DayType, type FieldInput, type MatchInput, type MdDay } from "@/lib/md";
 import { describePrescription, QUALITY_TIP, suggestSession, type Prescription, type Wellness } from "@/lib/suggest";
+import type { TemplateItem } from "@/lib/templates";
+import { CoachTemplates, MyTemplates, SEED_COACH, SEED_MINE, type DemoTemplate } from "./templates";
 
 const TODAY = todayISO();
 const MON = weekStartISO(TODAY);
@@ -66,7 +68,7 @@ type Profile = {
 };
 
 type LoggedSet = { kg: string; reps: string; rir: number | null; done: boolean };
-type Screen = "hem" | "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil" | "tranare";
+type Screen = "hem" | "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil" | "tranare" | "minapass";
 
 // ------------------------------------------------------------------ Ikoner
 const I = {
@@ -77,6 +79,7 @@ const I = {
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H3",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  plan: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3",
 };
 function Icon({ d }: { d: string }) {
   return (
@@ -143,6 +146,11 @@ function App() {
   const [online, setOnline] = useState(true);
   const [queue, setQueue] = useState(0);
   const [sheet, setSheet] = useState<ReactNode>(null);
+  const [mine, setMine] = useState<DemoTemplate[]>(SEED_MINE);
+  const [coachT, setCoachT] = useState(SEED_COACH);
+  const shared = coachT
+    .filter((t) => t.share.mode === "all" || (t.share.mode === "some" && t.share.members.includes(profile.name)))
+    .map((t) => ({ ...t, personal: t.share.mode === "some" }));
 
   const matches = useMemo(
     () => [...scenarioMatches(scenario), ...extraMatches].map((m) => ({ ...m, playedLittle: little.includes(m.date) })),
@@ -195,6 +203,20 @@ function App() {
       date: day.date,
       label: day.label,
       type: day.type,
+      items,
+      sets: items.map((p) => Array.from({ length: p.sets }, () => ({ kg: "", reps: "", rir: null, done: false }))),
+    });
+    setStartedAt(Date.now());
+    go("pass");
+  }
+
+  function startTemplate(t: { type: DayType; items: TemplateItem[] }) {
+    const today = weeks.find((d) => d.date === TODAY)!;
+    const items: Prescription[] = t.items.map((i) => ({ ...i, source: "bas" }));
+    setWorkout({
+      date: TODAY,
+      label: today.session && today.label ? today.label : "Extra",
+      type: t.type,
       items,
       sets: items.map((p) => Array.from({ length: p.sets }, () => ({ kg: "", reps: "", rir: null, done: false }))),
     });
@@ -281,6 +303,8 @@ function App() {
               onContinue={() => go("pass")}
               onCalendar={() => go("kalender")}
               onPick={pick}
+              templates={{ mine: mine.length, shared: shared.length }}
+              onTemplates={() => go("minapass")}
             />
           )}
           {screen === "idag" && (
@@ -340,7 +364,7 @@ function App() {
               }}
               onInfo={showExercise}
               onFinish={() => {
-                if (workout) setDone([...done, { date: workout.date, label: workout.label, type: day.type }]);
+                if (workout) setDone([...done, { date: workout.date, label: workout.label, type: workout.type }]);
                 setWorkout(null);
                 go("utveckling");
               }}
@@ -350,7 +374,23 @@ function App() {
           {screen === "utveckling" && <Progress done={done} />}
           {screen === "ovningar" && <Bank equipment={profile.equipment} onInfo={showExercise} />}
           {screen === "profil" && <ProfileView profile={profile} setProfile={setProfile} onCoach={() => go("tranare")} />}
-          {screen === "tranare" && <Coach profile={profile} done={done.length} />}
+          {screen === "tranare" && (
+            <Coach profile={profile} done={done.length}>
+              <CoachTemplates templates={coachT} setTemplates={setCoachT} members={[profile.name, "Vera", "Sam"]} />
+            </Coach>
+          )}
+          {screen === "minapass" && (
+            <MyTemplates
+              mine={mine}
+              setMine={setMine}
+              shared={shared}
+              equipment={profile.equipment}
+              maxLevel={maxLevelFor(profile.experience)}
+              hasWorkout={Boolean(workout)}
+              onStart={startTemplate}
+              onContinue={() => go("pass")}
+            />
+          )}
         </main>
 
         {workout && screen !== "pass" && screen !== "hem" && (
@@ -372,6 +412,7 @@ function App() {
                 {(
                   [
                     [workout ? "Passet" : "Starta pass", workout ? "Fortsätt passet" : "Dagens förslag", () => (workout ? go("pass") : go("idag")), I.bolt],
+                    ["Mina pass", "Egna pass och från tränaren", () => go("minapass"), I.plan],
                     ["Idag", "Dagens pass och mående", () => go("idag"), I.today],
                     ["Kalender", "Matcher och träningar", () => go("kalender"), I.cal],
                     ["Utveckling", "Kurvor och historik", () => go("utveckling"), I.chart],
@@ -457,8 +498,15 @@ function Home(props: {
   onContinue: () => void;
   onCalendar: () => void;
   onPick: (d: string) => void;
+  templates: { mine: number; shared: number };
+  onTemplates: () => void;
 }) {
   const { day, workout } = props;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
   const hour = new Date().getHours();
   const hello = hour < 10 ? "God morgon" : hour < 18 ? "Hej" : "God kväll";
   const planned = props.week.filter((d) => d.session).length;
@@ -475,7 +523,7 @@ function Home(props: {
           <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--red)", fontWeight: 700, fontSize: 14 }}>
             <span className="dot-live" /> Pass pågår
             <span className="muted" style={{ marginLeft: "auto", fontWeight: 500 }}>
-              {Math.max(0, Math.round((Date.now() - props.startedAt) / 60000))} min
+              {Math.max(0, Math.round((now - props.startedAt) / 60000))} min
             </span>
           </p>
           <p className="type" style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -508,6 +556,15 @@ function Home(props: {
         </span>
       </h3>
       <WeekStrip week={props.week} selected={TODAY} onPick={props.onPick} />
+      <button className="glass row" style={{ marginTop: 12, width: "100%", textAlign: "left", cursor: "pointer" }} onClick={props.onTemplates}>
+        <span className="grow">
+          <span className="small faint" style={{ fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase" }}>Mina pass</span>
+          <b>
+            {[props.templates.mine > 0 && (props.templates.mine === 1 ? "1 sparat pass" : `${props.templates.mine} sparade pass`), props.templates.shared > 0 && `${props.templates.shared} från tränaren`].filter(Boolean).join(" · ") || "Bygg och spara egna pass"}
+          </b>
+        </span>
+        <span className="btn glass sm">Öppna</span>
+      </button>
       <div className="glass row" style={{ marginTop: 12 }}>
         <span className="grow">
           <span className="small faint" style={{ fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase" }}>Nästa match</span>
@@ -1096,7 +1153,7 @@ function ProfileView({ profile, setProfile, onCoach }: { profile: Profile; setPr
 }
 
 // ------------------------------------------------------------------ Tränare
-function Coach({ profile, done }: { profile: Profile; done: number }) {
+function Coach({ profile, done, children }: { profile: Profile; done: number; children?: ReactNode }) {
   const rows = [
     { name: profile.name, sessions: 3 + done, focus: [profile.main, ...profile.complements] as FocusKey[] },
     { name: "Vera", sessions: 2, focus: ["underkropp", "rorlighet"] as FocusKey[] },
@@ -1127,6 +1184,7 @@ function Coach({ profile, done }: { profile: Profile; done: number }) {
           </div>
         ))}
       </div>
+      {children}
     </>
   );
 }

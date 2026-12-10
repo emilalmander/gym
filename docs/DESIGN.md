@@ -6,8 +6,13 @@ Inter för text), men rött och svart i stället för grönt.
 ## Grundidéer
 
 - **Mobil först.** En kolumn, max 672 px bred även på dator. Toppbar med logga och profil,
-  flytande bottenmeny med Idag, Kalender, en upphöjd röd knapp i mitten (Starta, eller Passet när
-  ett pass pågår), Utveckling och Övningar. Tränaren har Mina lag, Övningar och Profil.
+  flytande bottenmeny med Idag, Kalender, en upphöjd röd **Hem**-knapp i mitten (samma som i
+  GAMEPLAN), Utveckling och Övningar. På hemsidan öppnar mittknappen "Alla sidor". Tränaren har
+  Mina lag, Övningar och Profil.
+- **Hemsidan** visar dagens MD-pass med "Starta passet", veckan och nästa match. Pågår ett pass
+  visas det i stället, med hur långt man kommit.
+- **Man är aldrig fast i passet.** Pågår ett pass syns en liten rad ovanför menyn på alla sidor
+  ("Pass pågår · Fortsätt"). Set som inte hunnit sparas skickas därifrån också.
 - **Stora tryckytor.** Minst 44 px, i loggningen 56 px. Ett tryck per set.
 - **Inga popup-fönster under passet.** Byt övning öppnas i raden, avbryt kräver ett andra tryck
   på en knapp som visas på plats. Bekräftelsedialog används bara för att radera konto, grupp och
@@ -26,7 +31,7 @@ Inter för text), men rött och svart i stället för grönt.
 
 | Token | Värde | Används till |
 |---|---|---|
-| `bg` | `#070405` | Bakgrund |
+| `bg` | `#1a0c10` | Bakgrund (mörkt vinrött, inte svart) |
 | `red` | `#ff3346` | Primärknappar, aktiv meny, match |
 | `orange` | `#ff8a3d` | Kraftpass, superset |
 | `sky` | `#5cc8ff` | Återhämtning, skadeförebyggande |

@@ -14,7 +14,7 @@ import {
   type Equipment,
   type PreventionKey,
 } from "@/content/ovningar";
-import { addDays, formatDate, todayISO, weekStartISO } from "@/lib/dates";
+import { addDays, daysBetween, formatDate, todayISO, weekStartISO } from "@/lib/dates";
 import { EXPERIENCE, FOCUS, FOCUS_KEYS, POSITIONS, maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
 import { DAY_TYPES, dayPurpose, mdSortKey, planDays, type DayType, type FieldInput, type MatchInput, type MdDay } from "@/lib/md";
 import { describePrescription, QUALITY_TIP, suggestSession, type Prescription, type Wellness } from "@/lib/suggest";
@@ -66,13 +66,15 @@ type Profile = {
 };
 
 type LoggedSet = { kg: string; reps: string; rir: number | null; done: boolean };
-type Screen = "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil" | "tranare";
+type Screen = "hem" | "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil" | "tranare";
 
 // ------------------------------------------------------------------ Ikoner
 const I = {
   today: "M4 7h16M4 7v12h16V7M8 3v4m8-4v4m-8 6h3",
   cal: "M4 6h16v14H4zM4 10h16M9 14h2m4 0h2m-10 3h2",
   bolt: "M2.5 12h19M6 7.5v9M9 9v6M18 7.5v9M15 9v6",
+  home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H3",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
 };
@@ -117,7 +119,9 @@ function Three<T>({ items, render }: { items: T[]; render: (t: T, i: number) => 
 
 // ------------------------------------------------------------------ App
 function App() {
-  const [screen, setScreen] = useState<Screen>("idag");
+  const [screen, setScreen] = useState<Screen>("hem");
+  const [allOpen, setAllOpen] = useState(false);
+  const [startedAt, setStartedAt] = useState(0);
   const [scenario, setScenario] = useState<Scenario>("vanlig");
   const [extraMatches, setExtraMatches] = useState<MatchInput[]>([]);
   const [field, setField] = useState<FieldInput[]>(SAMPLE_FIELD);
@@ -134,7 +138,7 @@ function App() {
   const [little, setLittle] = useState<string[]>([]);
   const [blocks, setBlocks] = useState<PreventionKey[]>([]);
   const [swaps, setSwaps] = useState<Record<number, string>>({});
-  const [workout, setWorkout] = useState<{ date: string; label: string; items: Prescription[]; sets: LoggedSet[][] } | null>(null);
+  const [workout, setWorkout] = useState<{ date: string; label: string; type: DayType; items: Prescription[]; sets: LoggedSet[][] } | null>(null);
   const [done, setDone] = useState<{ date: string; label: string; type: DayType }[]>([]);
   const [online, setOnline] = useState(true);
   const [queue, setQueue] = useState(0);
@@ -171,6 +175,11 @@ function App() {
 
   const go = (s: Screen) => {
     setSheet(null);
+    setAllOpen(false);
+    if (s === "hem") {
+      setSelected(TODAY);
+      setSwaps({});
+    }
     setScreen(s);
     window.scrollTo({ top: 0 });
   };
@@ -185,9 +194,11 @@ function App() {
     setWorkout({
       date: day.date,
       label: day.label,
+      type: day.type,
       items,
       sets: items.map((p) => Array.from({ length: p.sets }, () => ({ kg: "", reps: "", rir: null, done: false }))),
     });
+    setStartedAt(Date.now());
     go("pass");
   }
 
@@ -256,6 +267,22 @@ function App() {
         </header>
 
         <main>
+          {screen === "hem" && (
+            <Home
+              name={profile.name}
+              day={day}
+              week={weeks.slice(7, 14)}
+              workout={workout}
+              startedAt={startedAt}
+              done={done.length}
+              nextMatch={matches.find((m) => m.date >= TODAY) ?? null}
+              onStart={startWorkout}
+              onToday={() => go("idag")}
+              onContinue={() => go("pass")}
+              onCalendar={() => go("kalender")}
+              onPick={pick}
+            />
+          )}
           {screen === "idag" && (
             <Today
               day={day}
@@ -326,14 +353,52 @@ function App() {
           {screen === "tranare" && <Coach profile={profile} done={done.length} />}
         </main>
 
+        {workout && screen !== "pass" && screen !== "hem" && (
+          <button className="livebar glass" onClick={() => go("pass")}>
+            <span className="dot-live" />
+            <b>Pass pågår</b>
+            <span className="muted">
+              {workout.label} · {workout.sets.flat().filter((x) => x.done).length} av {workout.sets.flat().length} set
+            </span>
+            <span className="go">Fortsätt ›</span>
+          </button>
+        )}
+
+        {allOpen && (
+          <div className="allpages" onClick={() => setAllOpen(false)}>
+            <div className="glass" onClick={(e) => e.stopPropagation()}>
+              <p className="small faint" style={{ margin: "2px 6px 10px", fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase" }}>Alla sidor</p>
+              <div className="pages">
+                {(
+                  [
+                    [workout ? "Passet" : "Starta pass", workout ? "Fortsätt passet" : "Dagens förslag", () => (workout ? go("pass") : go("idag")), I.bolt],
+                    ["Idag", "Dagens pass och mående", () => go("idag"), I.today],
+                    ["Kalender", "Matcher och träningar", () => go("kalender"), I.cal],
+                    ["Utveckling", "Kurvor och historik", () => go("utveckling"), I.chart],
+                    ["Övningar", "Övningar per passtyp", () => go("ovningar"), I.list],
+                    ["Mitt lag", "Lag och delning", () => go("tranare"), I.list],
+                    ["Profil", "Om dig och dina data", () => go("profil"), I.today],
+                  ] as const
+                ).map(([label, text, click, d], i) => (
+                  <button key={label} className="glass page" onClick={click}>
+                    <span style={{ color: i === 0 ? "var(--red)" : "var(--sky)" }}>
+                      <Icon d={d} />
+                    </span>
+                    <b>{label}</b>
+                    <span className="small faint">{text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         <nav className="bottom glass" aria-label="Huvudmeny">
           <NavBtn label="Idag" d={I.today} on={screen === "idag"} click={() => go("idag")} />
           <NavBtn label="Kalender" d={I.cal} on={screen === "kalender"} click={() => go("kalender")} />
-          <button onClick={() => (workout ? go("pass") : startWorkout())} aria-current={screen === "pass" ? "page" : undefined}>
-            <span className="orb">
-              <Icon d={I.bolt} />
-            </span>
-            <span>{workout ? "Passet" : "Starta"}</span>
+          <button onClick={() => (screen === "hem" ? setAllOpen(!allOpen) : go("hem"))} aria-current={screen === "hem" ? "page" : undefined} aria-expanded={screen === "hem" ? allOpen : undefined}>
+            <span className="orb">{screen === "hem" ? allOpen ? <span style={{ fontSize: 26, lineHeight: 1 }}>×</span> : <Icon d={I.grid} /> : <Icon d={I.home} />}</span>
+            <span>{screen === "hem" ? (allOpen ? "Stäng" : "Alla sidor") : "Hem"}</span>
           </button>
           <NavBtn label="Utveckling" d={I.chart} on={screen === "utveckling"} click={() => go("utveckling")} />
           <NavBtn label="Övningar" d={I.list} on={screen === "ovningar"} click={() => go("ovningar")} />
@@ -376,6 +441,92 @@ function WeekStrip({ week, selected, onPick }: { week: MdDay[]; selected: string
         </button>
       ))}
     </div>
+  );
+}
+
+function Home(props: {
+  name: string;
+  day: MdDay;
+  week: MdDay[];
+  workout: { label: string; sets: LoggedSet[][]; items: Prescription[] } | null;
+  startedAt: number;
+  done: number;
+  nextMatch: MatchInput | null;
+  onStart: () => void;
+  onToday: () => void;
+  onContinue: () => void;
+  onCalendar: () => void;
+  onPick: (d: string) => void;
+}) {
+  const { day, workout } = props;
+  const hour = new Date().getHours();
+  const hello = hour < 10 ? "God morgon" : hour < 18 ? "Hej" : "God kväll";
+  const planned = props.week.filter((d) => d.session).length;
+  return (
+    <>
+      <p className="small faint" style={{ margin: 0, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase" }}>
+        {formatDate(TODAY, { weekday: "long", day: "numeric", month: "long" })}
+      </p>
+      <h2 className="page" style={{ marginTop: 4 }}>
+        {hello}, {props.name}
+      </h2>
+      {workout ? (
+        <section className="glass hero" style={{ borderColor: "rgb(255 51 70/.5)" }}>
+          <p style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, color: "var(--red)", fontWeight: 700, fontSize: 14 }}>
+            <span className="dot-live" /> Pass pågår
+            <span className="muted" style={{ marginLeft: "auto", fontWeight: 500 }}>
+              {Math.max(0, Math.round((Date.now() - props.startedAt) / 60000))} min
+            </span>
+          </p>
+          <p className="type" style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className="md" style={{ ["--c" as string]: TYPE_COLOR[day.type] }}>{workout.label || "–"}</span>
+            {workout.items.length} övningar
+          </p>
+          <Progress2 done={workout.sets.flat().filter((x) => x.done).length} total={workout.sets.flat().length} />
+          <button className="btn red lg" style={{ marginTop: 14 }} onClick={props.onContinue}>Fortsätt passet</button>
+        </section>
+      ) : (
+        <section className="glass hero">
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Md day={day} big />
+            {DAY_TYPES[day.type].minutes && <span className="small muted">{DAY_TYPES[day.type].minutes}</span>}
+          </div>
+          <p className="type" style={{ color: day.type === "rest" ? "var(--muted)" : TYPE_COLOR[day.type] }}>{DAY_TYPES[day.type].name}</p>
+          <p className="muted" style={{ margin: 0 }}>{dayPurpose(day)}</p>
+          <div style={{ display: "grid", gap: 8, marginTop: 16 }}>
+            {day.session && <button className="btn red lg" onClick={props.onStart}>Starta passet</button>}
+            <button className={day.session ? "btn glass lg" : "btn red lg"} onClick={props.onToday}>
+              {day.session ? "Se och anpassa passet" : "Visa dagen"}
+            </button>
+          </div>
+        </section>
+      )}
+      <h3>
+        <span>Veckan</span>
+        <span className="small muted" style={{ fontFamily: "Inter", textTransform: "none", letterSpacing: 0 }}>
+          {props.done} av {planned} pass klara
+        </span>
+      </h3>
+      <WeekStrip week={props.week} selected={TODAY} onPick={props.onPick} />
+      <div className="glass row" style={{ marginTop: 12 }}>
+        <span className="grow">
+          <span className="small faint" style={{ fontWeight: 700, letterSpacing: ".1em", textTransform: "uppercase" }}>Nästa match</span>
+          <b>{props.nextMatch ? `${props.nextMatch.opponent} · om ${daysBetween(TODAY, props.nextMatch.date)} d` : "Ingen match inlagd"}</b>
+        </span>
+        <button className="btn glass sm" onClick={props.onCalendar}>Kalender</button>
+      </div>
+    </>
+  );
+}
+
+function Progress2({ done, total }: { done: number; total: number }) {
+  return (
+    <>
+      <div style={{ height: 10, borderRadius: 6, background: "rgb(255 255 255/.1)", overflow: "hidden", marginTop: 12 }}>
+        <div style={{ height: "100%", width: `${total ? Math.round((done / total) * 100) : 0}%`, background: "var(--red)", borderRadius: 6, transition: "width .2s" }} />
+      </div>
+      <p className="small muted" style={{ margin: "6px 0 0" }}>{done} av {total} set</p>
+    </>
   );
 }
 
@@ -612,7 +763,7 @@ function Calendar(props: {
 
 // ------------------------------------------------------------------ Logga
 function Workout(props: {
-  workout: { date: string; label: string; items: Prescription[]; sets: LoggedSet[][] } | null;
+  workout: { date: string; label: string; type: DayType; items: Prescription[]; sets: LoggedSet[][] } | null;
   online: boolean;
   setOnline: (v: boolean) => void;
   queue: number;
@@ -647,22 +798,37 @@ function Workout(props: {
           <span className="warn">{props.queue} set sparas när nätet är tillbaka</span>
         )}
       </div>
-      <h2 className="page">
-        <span className="md" style={{ ["--c" as string]: "#ff3346", verticalAlign: "middle", marginRight: 8 }}>{wo.label}</span>
-        Passet
-      </h2>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span className="md" style={{ ["--c" as string]: TYPE_COLOR[wo.type], height: 40, minWidth: 84, fontSize: 24, borderRadius: 12 }}>{wo.label || "–"}</span>
+        <h2 className="page" style={{ margin: 0, fontSize: 30 }}>{DAY_TYPES[wo.type].name}</h2>
+      </div>
+      <Progress2 done={ticked} total={total} />
+      <ul className="small muted" style={{ margin: "10px 0 16px", paddingLeft: 18, display: "grid", gap: 2 }}>
+        <li>Bocka av varje set med ✓ – det sparas direkt.</li>
+        <li>{QUALITY_TIP}</li>
+        <li>Du kan lämna sidan. Passet fortsätter och syns på Hem.</li>
+      </ul>
       <div className="list" style={{ gap: 12 }}>
         {wo.items.map((p, i) => {
           const e = getExercise(p.slug)!;
+          const d = wo.sets[i].filter((x) => x.done).length;
+          const complete = d === wo.sets[i].length;
+          const current = i === wo.sets.findIndex((row) => row.some((x) => !x.done));
           return (
-            <section key={i} className="glass card">
-              <button style={{ background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer" }} onClick={() => props.onInfo(p.slug)}>
-                <b style={{ fontSize: 17 }}>{e.name}</b>
-                <span className="small muted" style={{ display: "block" }}>{describePrescription(p, e.perSide)}</span>
-              </button>
+            <section key={i} className="glass card" style={{ borderColor: complete ? "rgb(159 240 196/.45)" : current ? "rgb(255 51 70/.6)" : undefined }}>
+              <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                <span className={complete ? "num done" : current ? "num now" : "num"}>{complete ? "✓" : i + 1}</span>
+                <button style={{ background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer", flex: 1 }} onClick={() => props.onInfo(p.slug)}>
+                  <b style={{ fontSize: 17 }}>{e.name}</b>
+                  <span className="small muted" style={{ display: "block" }}>{describePrescription(p, e.perSide)}</span>
+                </button>
+                <span className="small" style={{ fontWeight: 700, color: complete ? "#9ff0c4" : "var(--muted)", paddingTop: 4 }}>
+                  {d}/{wo.sets[i].length}
+                </span>
+              </div>
               <div className="labels">
                 <span>Set</span>
-                <span>{e.loadable ? "kg" : "—"}</span>
+                <span>{e.loadable ? "Vikt kg" : "—"}</span>
                 <span>{e.unit === "reps" ? "Reps" : e.unit === "sek" ? "Sek" : "Min"}</span>
                 <span>Klart</span>
               </div>

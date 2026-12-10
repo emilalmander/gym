@@ -195,5 +195,5 @@ export async function deleteWorkout(formData: FormData) {
   const id = z.uuid().parse(formData.get("id"));
   await supabase.from("workouts").delete().eq("id", id).eq("user_id", userId);
   revalidatePath("/", "layout");
-  redirect(formData.get("from") === "pass" ? "/idag" : "/utveckling");
+  redirect(formData.get("from") === "pass" ? "/hem" : "/utveckling");
 }

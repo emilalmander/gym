@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ActiveWorkoutBar } from "@/components/active-workout-bar";
 import { BottomNav } from "@/components/app-nav";
 import { UserIcon } from "@/components/icons";
 import { Logo } from "@/components/logo";
@@ -17,7 +18,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header className="glass-bar sticky top-0 z-30 border-b border-line">
         <div className="mx-auto flex h-[60px] max-w-2xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href={coach ? "/tranare" : "/idag"} aria-label="GAMEPLAN GYM – start">
+          <Link href={coach ? "/tranare" : "/hem"} aria-label="GAMEPLAN GYM – start">
             <Logo />
           </Link>
           <Link
@@ -29,7 +30,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 pb-36 pt-6 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-2xl px-4 pb-44 pt-6 sm:px-6">{children}</main>
+      <ActiveWorkoutBar workout={active ? { id: active.id, md_label: active.md_label, started_at: active.started_at } : null} />
       <BottomNav coach={coach} activeWorkoutId={active?.id ?? null} />
     </div>
   );

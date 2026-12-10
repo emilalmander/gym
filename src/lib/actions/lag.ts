@@ -22,7 +22,7 @@ const checkbox = z
 async function requireCoach() {
   const ctx = await requireUser();
   const profile = await getProfile();
-  if (profile?.role !== "coach") redirect("/idag");
+  if (profile?.role !== "coach") redirect("/hem");
   return ctx;
 }
 

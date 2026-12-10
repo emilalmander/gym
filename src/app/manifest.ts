@@ -6,10 +6,10 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "GYM",
     description: "Styrka och fys för handbollsspelare, planerat efter dina matcher.",
     lang: "sv",
-    start_url: "/idag",
+    start_url: "/hem",
     display: "standalone",
-    background_color: "#070405",
-    theme_color: "#070405",
+    background_color: "#1a0c10",
+    theme_color: "#1a0c10",
     icons: [
       { src: "/icons/icon-512.png", type: "image/png", sizes: "512x512", purpose: "maskable" },
       { src: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },

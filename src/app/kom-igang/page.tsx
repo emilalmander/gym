@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Kom igång" };
 export default async function OnboardingPage() {
   const profile = await getProfile();
   if (!profile) redirect("/logga-in");
-  if (profile.onboarded_at || profile.role === "coach") redirect("/idag");
+  if (profile.onboarded_at || profile.role === "coach") redirect("/hem");
   return (
     <main className="mx-auto max-w-2xl px-5 pb-16 pt-8">
       <Logo />

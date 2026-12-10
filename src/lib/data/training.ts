@@ -43,9 +43,9 @@ export async function getWellness(date: string): Promise<Wellness | null> {
   return data;
 }
 
-export async function getActiveWorkout(): Promise<Pick<Workout, "id" | "md_label" | "workout_date"> | null> {
+export async function getActiveWorkout(): Promise<Pick<Workout, "id" | "md_label" | "workout_date" | "started_at"> | null> {
   const { supabase } = await requireUser();
-  const { data } = await supabase.from("workouts").select("id, md_label, workout_date").eq("status", "active").maybeSingle();
+  const { data } = await supabase.from("workouts").select("id, md_label, workout_date, started_at").eq("status", "active").maybeSingle();
   return data;
 }
 
@@ -169,4 +169,47 @@ export async function getRecentRpe(date: string): Promise<number | null> {
     .not("session_rpe", "is", null);
   const values = (data ?? []).map((w) => w.session_rpe ?? 0);
   return values.length ? Math.max(...values) : null;
+}
+
+export type ActiveSummary = {
+  id: string;
+  md_label: string;
+  day_type: string;
+  started_at: string;
+  exercises: number;
+  targetSets: number;
+  doneSets: number;
+};
+
+/** Pågående pass med hur långt man kommit (för hemsidan). */
+export async function getActiveSummary(): Promise<ActiveSummary | null> {
+  const { supabase } = await requireUser();
+  const { data } = await supabase
+    .from("workouts")
+    .select("id, md_label, day_type, started_at, exercises:workout_exercises(target_sets, sets:workout_sets(id))")
+    .eq("status", "active")
+    .maybeSingle();
+  if (!data) return null;
+  const ex = data.exercises ?? [];
+  return {
+    id: data.id,
+    md_label: data.md_label,
+    day_type: data.day_type,
+    started_at: data.started_at,
+    exercises: ex.length,
+    targetSets: ex.reduce((n, e) => n + e.target_sets, 0),
+    doneSets: ex.reduce((n, e) => n + (e.sets?.length ?? 0), 0),
+  };
+}
+
+/** Antal gjorda pass den här veckan (måndag–söndag). */
+export async function countDoneThisWeek(monday: string): Promise<number> {
+  const { supabase } = await requireUser();
+  const { count } = await supabase
+    .from("workouts")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "done")
+    .gte("workout_date", monday)
+    .lte("workout_date", addDays(monday, 6));
+  return count ?? 0;
 }

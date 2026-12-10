@@ -7,7 +7,7 @@ export default function NotFound() {
         <p className="font-display text-7xl font-extrabold text-red">404</p>
         <h1 className="mt-2 font-display text-3xl font-bold uppercase">Sidan finns inte</h1>
         <p className="mt-2 text-muted">Den kan ha tagits bort, eller så har länken blivit fel.</p>
-        <ButtonLink href="/idag" className="mt-6">
+        <ButtonLink href="/hem" className="mt-6">
           Till startsidan
         </ButtonLink>
       </div>

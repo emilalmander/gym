@@ -52,7 +52,7 @@ export function formObject(formData: FormData): Record<string, FormDataEntryValu
 }
 
 /** Säker intern omdirigering – tillåter bara relativa sökvägar inom appen. */
-export function safeNext(next: unknown, fallback = "/idag"): string {
+export function safeNext(next: unknown, fallback = "/hem"): string {
   if (typeof next !== "string") return fallback;
   if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
   return next;

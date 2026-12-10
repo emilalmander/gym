@@ -193,7 +193,7 @@ export function Label({
 }
 
 const inputBase =
-  "w-full rounded-2xl border border-line-strong bg-[#0a0406]/50 px-4 text-text placeholder:text-faint shadow-[inset_0_2px_6px_rgba(0,0,0,0.25)] " +
+  "w-full rounded-2xl border border-line-strong bg-black/25 px-4 text-text placeholder:text-faint shadow-[inset_0_2px_6px_rgba(0,0,0,0.25)] " +
   "focus:border-red focus:outline-none focus:ring-2 focus:ring-red/30 transition";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {

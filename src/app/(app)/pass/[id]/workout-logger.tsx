@@ -8,7 +8,7 @@ import { Badge, Button, Card, FormMessage, Textarea, buttonClass, cx } from "@/c
 import { alternativesFor, EQUIPMENT_LABEL, getExercise, PREVENTION_BLOCKS, type Equipment } from "@/content/ovningar";
 import { addBlockToWorkout, deleteSet, deleteWorkout, finishWorkout, saveSets, swapExercise } from "@/lib/actions/workout";
 import { maxLevelFor, type ExperienceKey } from "@/lib/focus";
-import type { DayType } from "@/lib/md";
+import { DAY_TYPES, type DayType } from "@/lib/md";
 import { enqueue, firstNumber, newId, parseNumber, readQueue, settle, writeQueue, type QueueOp } from "@/lib/set-queue";
 import { describePrescription, QUALITY_TIP } from "@/lib/suggest";
 
@@ -67,6 +67,9 @@ export function WorkoutLogger({
   const [pending, setPending] = useState(0);
   const [online, setOnline] = useState(true);
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Senast använda övningen fälls inte ihop direkt (så att man hinner fylla i reps kvar).
+  const [touched, setTouched] = useState<string | null>(null);
   const flushing = useRef(false);
 
   const flush = useCallback(async () => {
@@ -150,6 +153,7 @@ export function WorkoutLogger({
   }
 
   function toggle(ex: ExerciseIn, row: Row) {
+    setTouched(ex.id);
     const e = getExercise(ex.slug);
     if (row.done) {
       update(ex.id, row.id, { done: false });
@@ -173,6 +177,12 @@ export function WorkoutLogger({
 
   const all = Object.values(rows).flat();
   const ticked = all.filter((r) => r.done).length;
+  // Första övningen som inte är klar markeras som "nu".
+  const currentId = exercises.find((ex) => {
+    const list = rows[ex.id] ?? [];
+    const d = list.filter((r) => r.done).length;
+    return !(d >= Math.min(ex.target_sets, list.length) && d > 0);
+  })?.id;
 
   return (
     <>
@@ -191,24 +201,44 @@ export function WorkoutLogger({
         )}
       </div>
 
-      <h1 className="flex items-center gap-3 font-display text-[36px] font-bold uppercase leading-none tracking-tight">
+      <div className="flex items-center gap-3">
         <MdBadge label={workout.md_label} type={workout.day_type} big />
-        Passet
-      </h1>
-      <p className="mt-3 text-sm text-muted">{QUALITY_TIP}</p>
+        <h1 className="font-display text-[30px] font-bold uppercase leading-none tracking-tight">{DAY_TYPES[workout.day_type].name}</h1>
+      </div>
+      <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+        <div className="h-full rounded-full bg-red transition-all" style={{ width: `${all.length ? Math.round((ticked / all.length) * 100) : 0}%` }} />
+      </div>
+      <ul className="mt-3 grid gap-1 text-sm text-muted">
+        <li>Bocka av varje set med ✓ – det sparas direkt.</li>
+        <li>{QUALITY_TIP}</li>
+        <li>Du kan lämna sidan. Passet fortsätter och syns på Hem.</li>
+      </ul>
 
       <div className="mt-6 grid gap-3">
-        {exercises.map((ex) => {
+        {exercises.map((ex, n) => {
           const e = getExercise(ex.slug);
           if (!e) return null;
           const list = rows[ex.id] ?? [];
           const anyDone = list.some((r) => r.done);
+          const doneCount = list.filter((r) => r.done).length;
+          const complete = doneCount >= Math.min(ex.target_sets, list.length) && doneCount > 0;
+          const isCurrent = ex.id === currentId;
+          const showRows = !complete || expanded[ex.id] || ex.id === touched;
           const prev = last[ex.slug];
           const alts = swapOpen === ex.id ? alternativesFor(ex.slug, profile.equipment, maxLevelFor(profile.experience)) : [];
           const unit = e.unit === "reps" ? "Reps" : e.unit === "sek" ? "Sek" : "Min";
           return (
-            <Card key={ex.id} className="!p-4">
+            <Card key={ex.id} className={cx("!p-4", complete && "!border-ok/40", isCurrent && "!border-red/60")}>
               <div className="flex items-start gap-3">
+                <span
+                  aria-hidden
+                  className={cx(
+                    "grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold",
+                    complete ? "bg-ok-soft text-ok" : isCurrent ? "btn-red" : "bg-white/10 text-muted",
+                  )}
+                >
+                  {complete ? "✓" : n + 1}
+                </span>
                 <Link href={`/ovningar/${ex.slug}`} className="min-w-0 flex-1">
                   <p className="text-[17px] font-bold">{e.name}</p>
                   <p className="text-sm text-muted">
@@ -220,6 +250,9 @@ export function WorkoutLogger({
                     </p>
                   )}
                 </Link>
+                <span className={cx("shrink-0 pt-1 text-sm font-semibold", complete ? "text-ok" : "text-muted")}>
+                  {doneCount}/{list.length}
+                </span>
                 {ex.source !== "bas" && ex.source !== "fokus" && <Badge tone="sky">{PREVENTION_BLOCKS.find((b) => b.key === ex.source)?.name}</Badge>}
                 {!anyDone && (
                   <Button type="button" variant="secondary" size="sm" aria-expanded={swapOpen === ex.id} onClick={() => setSwapOpen(swapOpen === ex.id ? null : ex.id)}>
@@ -245,9 +278,16 @@ export function WorkoutLogger({
                 </div>
               )}
 
+              {complete && ex.id !== touched && (
+                <button type="button" onClick={() => setExpanded({ ...expanded, [ex.id]: !expanded[ex.id] })} className="mt-2 h-9 text-sm font-semibold text-muted hover:text-text">
+                  {expanded[ex.id] ? "Dölj set" : "Visa set"}
+                </button>
+              )}
+              {showRows && (
+              <>
               <div className="mt-3 grid grid-cols-[28px_1fr_1fr_56px] gap-2 px-0.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">
                 <span>Set</span>
-                <span>{e.loadable ? "kg" : ""}</span>
+                <span>{e.loadable ? "Vikt kg" : ""}</span>
                 <span>{unit}</span>
                 <span className="text-center">Klart</span>
               </div>
@@ -317,6 +357,8 @@ export function WorkoutLogger({
                 <button type="button" onClick={() => addSet(ex.id)} className="mt-2 h-10 text-sm font-semibold text-muted hover:text-text">
                   + Set
                 </button>
+              )}
+              </>
               )}
             </Card>
           );

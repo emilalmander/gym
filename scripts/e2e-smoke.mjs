@@ -92,6 +92,14 @@ await check("lägg in en match och lagets träningar", async () => {
   assert.ok(await page.getByText("MD-1").first().isVisible(), "MD-1 syns i kalendern");
 });
 
+await check("hemsidan: dagens pass och Alla sidor från hemknappen", async () => {
+  await page.goto(`${BASE}/hem`);
+  await page.getByRole("link", { name: /Se och anpassa passet|Visa dagen/ }).waitFor();
+  await page.getByRole("button", { name: "Alla sidor" }).click();
+  await page.getByRole("dialog", { name: "Alla sidor" }).getByRole("link", { name: /Utveckling/ }).waitFor();
+  await page.keyboard.press("Escape");
+});
+
 await check("Idag: MD-dag, mående och förslag", async () => {
   await page.goto(`${BASE}/idag`);
   await page.getByRole("heading", { name: "Idag" }).waitFor();
@@ -124,6 +132,17 @@ await check("utan nät: setet ligger kvar och sparas sedan", async () => {
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await page.getByText("✓ Sparat").waitFor({ timeout: 15000 });
+});
+
+await check("använd appen under passet och kom tillbaka", async () => {
+  await page.getByRole("link", { name: "Kalender", exact: true }).click();
+  await page.waitForURL("**/kalender");
+  await page.getByRole("link", { name: /Pass pågår/ }).click();
+  await page.waitForURL(/\/pass\//);
+  await page.getByRole("link", { name: "Hem" }).click();
+  await page.getByText("Pass pågår").waitFor();
+  await page.getByRole("link", { name: "Fortsätt passet" }).click();
+  await page.waitForURL(/\/pass\//);
 });
 
 await check("sparade set finns kvar efter omladdning", async () => {

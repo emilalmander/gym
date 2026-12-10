@@ -53,7 +53,7 @@ export async function updateSession(request: NextRequest) {
     return redirectTo("/logga-in", { next: pathname + search });
   }
   if (signedIn && AUTH_PAGES.includes(pathname)) {
-    return redirectTo("/idag");
+    return redirectTo("/hem");
   }
 
   return response;

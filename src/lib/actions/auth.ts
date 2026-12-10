@@ -59,7 +59,7 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
     }
     return { error: "Fel e-postadress eller lösenord." };
   }
-  redirect(safeNext(parsed.data.next, "/idag"));
+  redirect(safeNext(parsed.data.next, "/hem"));
 }
 
 export async function signOut() {

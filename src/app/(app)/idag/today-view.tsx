@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { startTransition, useMemo, useState } from "react";
 import { MdBadge, Optional, TYPE_COLOR } from "@/components/md-badge";
+import { WeekStrip } from "@/components/week-strip";
 import { Badge, Button, Card, FormMessage, cx } from "@/components/ui";
 import { useActionForm } from "@/components/use-action-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -14,7 +15,6 @@ import { maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
 import { DAY_TYPES, dayPurpose, type MdDay } from "@/lib/md";
 import { describePrescription, QUALITY_TIP, suggestSession, type Wellness } from "@/lib/suggest";
 
-const WD = ["Mån", "Tis", "Ons", "Tor", "Fre", "Lör", "Sön"];
 const INTENSITY = { light: "lätt", normal: "normal", hard: "tuff" } as const;
 
 type Props = {
@@ -88,7 +88,9 @@ export function TodayView(props: Props) {
         {isToday ? "Idag" : formatDate(day.date, { weekday: "long", day: "numeric", month: "long" })}
       </h1>
 
-      <WeekStrip week={props.week} selected={day.date} today={props.today} />
+      <div className="mt-4">
+        <WeekStrip week={props.week} selected={day.date} today={props.today} />
+      </div>
 
       {props.activeWorkoutId && (
         <Link href={`/pass/${props.activeWorkoutId}`} className="btn-red mt-4 flex h-14 items-center justify-center rounded-[17px] font-semibold">
@@ -281,29 +283,6 @@ export function TodayView(props: Props) {
 
       <p className="mt-8 text-center text-xs text-faint">Förslag, inte medicinska råd. Gör inget som gör ont.</p>
     </>
-  );
-}
-
-function WeekStrip({ week, selected, today }: { week: MdDay[]; selected: string; today: string }) {
-  return (
-    <nav aria-label="Veckan" className="mt-4 grid grid-cols-7 gap-1.5">
-      {week.map((d, i) => (
-        <Link
-          key={d.date}
-          href={d.date === today ? "/idag" : `/idag?dag=${d.date}`}
-          aria-current={d.date === selected ? "date" : undefined}
-          className={cx(
-            "flex flex-col items-center gap-1 rounded-2xl border py-2 transition",
-            d.date === selected ? "border-red/60 bg-red-soft" : "border-line bg-surface/50 hover:border-line-strong",
-          )}
-        >
-          <span className="text-[11px] font-semibold uppercase text-faint">{WD[i]}</span>
-          <span className={cx("text-base font-bold", d.date === today && "text-red")}>{Number(d.date.slice(8))}</span>
-          <MdBadge label={d.label} type={d.type} className="!min-w-0 !px-1 !text-[11px]" />
-          <span aria-hidden className={cx("h-1 w-1 rounded-full", d.field ? (d.field === "hard" ? "bg-text" : "bg-faint") : "bg-transparent")} />
-        </Link>
-      ))}
-    </nav>
   );
 }
 

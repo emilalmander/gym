@@ -8,6 +8,7 @@ import { dbErrorMessage, fieldErrors, formObject, isoDate, requiredText, type Ac
 function refresh() {
   revalidatePath("/kalender");
   revalidatePath("/idag");
+  revalidatePath("/hem");
 }
 
 const matchSchema = z.object({ match_date: isoDate, opponent: requiredText(80, "Vilket lag möter ni?") });

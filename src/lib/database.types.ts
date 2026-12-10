@@ -99,6 +99,46 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"session_templates": {
+                  Row: {
+                    "category": string,"created_at": string,"id": string,"items": NonNullable<Json>,"name": string,"note": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category": string,"created_at"?: string,"id"?: string,"items": NonNullable<Json>,"name": string,"note"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "category"?: string,"created_at"?: string,"id"?: string,"items"?: NonNullable<Json>,"name"?: string,"note"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"template_shares": {
+                  Row: {
+                    "created_at": string,"group_id": string,"id": string,"member_id": string | null,"template_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"group_id": string,"id"?: string,"member_id"?: string | null,"template_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"group_id"?: string,"id"?: string,"member_id"?: string | null,"template_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "template_shares_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "template_shares_template_id_user_id_fkey"
+      columns: ["template_id","user_id"]
+isOneToOne: false
+      referencedRelation: "session_templates"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
                 },"wellness_checks": {
                   Row: {
                     "check_date": string,"created_at": string,"energy": number,"sleep": number,"soreness": number,"user_id": string
@@ -192,6 +232,11 @@ isOneToOne: false
                            },
 "join_group":
 { Args: { "code": string,"focus"?: boolean,"member_name"?: string,"sessions"?: boolean }; Returns: string
+                           },
+"shared_templates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "category": string,"group_name": string,"id": string,"items": Json,"name": string,"note": string,"personal": boolean,"updated_at": string
+            }[]
                            }
           }
           Enums: {

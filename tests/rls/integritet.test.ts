@@ -16,7 +16,7 @@ const SAM = "22222222-2222-4222-8222-222222222222";
 const GROUP = "55555555-5555-4555-8555-555555555555";
 
 const PLAYER_TABLES = ["matches", "field_sessions", "workouts", "workout_exercises", "workout_sets", "wellness_checks"] as const;
-const ALL_TABLES = [...PLAYER_TABLES, "profiles", "groups", "group_members"] as const;
+const ALL_TABLES = [...PLAYER_TABLES, "profiles", "groups", "group_members", "session_templates", "template_shares"] as const;
 
 type Client = SupabaseClient<Database>;
 const client = (): Client => createClient<Database>(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -66,6 +66,7 @@ describe("anonyma besökare", () => {
       ["group_overview", { gid: GROUP }],
       ["is_group_coach", { gid: GROUP }],
       ["is_group_member", { gid: GROUP }],
+      ["shared_templates", {}],
     ] as const) {
       const { error } = await anon.rpc(fn as never, args as never);
       expect(error, fn).not.toBeNull();
@@ -246,5 +247,85 @@ describe("gå med och lämna", () => {
   it("tränaren kan inte gå med i sin egen grupp", async () => {
     const { error } = await kim.rpc("join_group", { code: "TEST2345" });
     expect(error?.message).toContain("tränare");
+  });
+});
+
+describe("sparade pass och pass från tränaren", () => {
+  const items = [{ slug: "knaboj-skivstang", sets: 3, reps: "5", rir: 2 }];
+  let kimTemplate = "";
+  let alexTemplate = "";
+
+  afterAll(async () => {
+    await kim.from("session_templates").delete().neq("id", "00000000-0000-4000-8000-000000000000");
+    await alex.from("session_templates").delete().neq("id", "00000000-0000-4000-8000-000000000000");
+    await sam.from("group_members").delete().eq("user_id", SAM);
+  });
+
+  it("en spelare sparar egna pass som bara hen ser", async () => {
+    const { data, error } = await alex.from("session_templates").insert({ name: "HEMLIGT eget pass", category: "styrka", items }).select("id").single();
+    expect(error).toBeNull();
+    alexTemplate = data!.id;
+    expect((await sam.from("session_templates").select("*")).data).toEqual([]);
+    expect((await kim.from("session_templates").select("*")).data).toEqual([]);
+    await sam.from("session_templates").update({ name: "Kapat" }).eq("id", alexTemplate);
+    await kim.from("session_templates").delete().eq("id", alexTemplate);
+    const { data: still } = await alex.from("session_templates").select("name").eq("id", alexTemplate).single();
+    expect(still?.name).toBe("HEMLIGT eget pass");
+  });
+
+  it("databasen kräver namn, giltig kategori och 1–30 övningar", async () => {
+    expect((await alex.from("session_templates").insert({ name: "", category: "styrka", items })).error).not.toBeNull();
+    expect((await alex.from("session_templates").insert({ name: "X", category: "fel", items })).error).not.toBeNull();
+    expect((await alex.from("session_templates").insert({ name: "X", category: "styrka", items: [] })).error).not.toBeNull();
+  });
+
+  it("tränaren delar till hela gruppen – medlemmar ser passet, andra inte", async () => {
+    const { data } = await kim.from("session_templates").insert({ name: "Lagets styrka", category: "styrka", items }).select("id").single();
+    kimTemplate = data!.id;
+    const { error } = await kim.from("template_shares").insert({ template_id: kimTemplate, group_id: GROUP });
+    expect(error).toBeNull();
+    // Spelaren läser aldrig tränarens tabell direkt, bara via funktionen.
+    expect((await alex.from("session_templates").select("id").eq("id", kimTemplate)).data).toEqual([]);
+    const { data: shared } = await alex.rpc("shared_templates");
+    expect(shared?.map((t) => t.name)).toEqual(["Lagets styrka"]);
+    expect(shared?.[0].personal).toBe(false);
+    expect((await sam.rpc("shared_templates")).data).toEqual([]);
+    expect((await robin.rpc("shared_templates")).data).toEqual([]);
+  });
+
+  it("ett individuellt pass syns bara för den spelaren", async () => {
+    await sam.rpc("join_group", { code: "TEST2345", member_name: "Sam" });
+    const { data } = await kim.from("session_templates").insert({ name: "Bara Alex", category: "power", items }).select("id").single();
+    const { error } = await kim.from("template_shares").insert({ template_id: data!.id, group_id: GROUP, member_id: ALEX });
+    expect(error).toBeNull();
+    const alexNames = (await alex.rpc("shared_templates")).data!.map((t) => t.name).sort();
+    const samNames = (await sam.rpc("shared_templates")).data!.map((t) => t.name);
+    expect(alexNames).toEqual(["Bara Alex", "Lagets styrka"]);
+    expect(samNames).toEqual(["Lagets styrka"]);
+    // Sam ser inte vilka andra som fått pass.
+    expect((await sam.from("template_shares").select("*")).data).toEqual([]);
+  });
+
+  it("den som lämnar gruppen ser inte längre lagets pass", async () => {
+    await sam.from("group_members").delete().eq("user_id", SAM);
+    expect((await sam.rpc("shared_templates")).data).toEqual([]);
+  });
+
+  it("tränaren kan inte dela till någon utanför gruppen eller i någon annans grupp", async () => {
+    expect((await kim.from("template_shares").insert({ template_id: kimTemplate, group_id: GROUP, member_id: SAM })).error).not.toBeNull();
+    const { data: robinT } = await robin.from("session_templates").insert({ name: "Robins", category: "bal", items }).select("id").single();
+    expect((await robin.from("template_shares").insert({ template_id: robinT!.id, group_id: GROUP })).error).not.toBeNull();
+    await robin.from("session_templates").delete().eq("id", robinT!.id);
+  });
+
+  it("en spelare kan inte dela pass och inte dela någon annans pass", async () => {
+    expect((await alex.from("template_shares").insert({ template_id: alexTemplate, group_id: GROUP })).error).not.toBeNull();
+    expect((await robin.from("template_shares").insert({ template_id: kimTemplate, group_id: GROUP })).error).not.toBeNull();
+  });
+
+  it("exporten innehåller egna sparade pass", async () => {
+    const { data } = await alex.rpc("export_my_data");
+    expect(JSON.stringify(data)).toContain("HEMLIGT eget pass");
+    expect(JSON.stringify((await sam.rpc("export_my_data")).data)).not.toContain("HEMLIGT eget pass");
   });
 });

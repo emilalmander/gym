@@ -17,7 +17,7 @@ import {
 import { addDays, formatDate, todayISO, weekStartISO } from "@/lib/dates";
 import { EXPERIENCE, FOCUS, FOCUS_KEYS, POSITIONS, maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
 import { DAY_TYPES, dayPurpose, mdSortKey, planDays, type DayType, type FieldInput, type MatchInput, type MdDay } from "@/lib/md";
-import { describePrescription, suggestSession, type Prescription, type Wellness } from "@/lib/suggest";
+import { describePrescription, QUALITY_TIP, suggestSession, type Prescription, type Wellness } from "@/lib/suggest";
 
 const TODAY = todayISO();
 const MON = weekStartISO(TODAY);
@@ -36,12 +36,6 @@ export const TYPE_COLOR: Record<DayType, string> = {
 };
 
 type Scenario = "vanlig" | "tva" | "cup" | "ingen";
-const SCENARIOS: { key: Scenario; name: string }[] = [
-  { key: "vanlig", name: "Vanlig vecka" },
-  { key: "tva", name: "Två matcher" },
-  { key: "cup", name: "Cup" },
-  { key: "ingen", name: "Ingen match" },
-];
 
 function scenarioMatches(s: Scenario): MatchInput[] {
   const w = (week: number, day: number, opponent: string) => ({ date: addDays(MON, week * 7 + day), opponent });
@@ -78,7 +72,7 @@ type Screen = "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil
 const I = {
   today: "M4 7h16M4 7v12h16V7M8 3v4m8-4v4m-8 6h3",
   cal: "M4 6h16v14H4zM4 10h16M9 14h2m4 0h2m-10 3h2",
-  bolt: "M13 3 5 14h6l-1 7 8-11h-6z",
+  bolt: "M2.5 12h19M6 7.5v9M9 9v6M18 7.5v9M15 9v6",
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H3",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
 };
@@ -249,19 +243,11 @@ function App() {
 
   return (
     <div className="wrap">
-      <aside className="aside">
-        <h1>
-          Gameplan <span>Gym</span>
-        </h1>
-        <p>Klickbar demo av styrke- och fysappen för handbollsspelare. Träningen fördelas på korta, täta pass mellan matcherna (microdosing).</p>
-        <p>MD+1 och MD+2 är de två första gympassen efter förra matchen, MD-2 och MD-1 de två sista före nästa. Dagen efter match är vilodag.</p>
-        <p>Prova att byta scenario under Kalender, trycka på en dag, fylla i mående, byta övningar och logga ett pass.</p>
-        <small>Exempeldata. Inget sparas – sidan börjar om när du laddar om den.</small>
-      </aside>
 
       <div className="phone">
         <header className="top">
           <span className="logo">
+            <svg viewBox="0 0 32 32" aria-hidden width="28" height="28"><rect width="32" height="32" rx="9" fill="#ff3346" /><path d="M6 20h20" stroke="#14040a" strokeWidth="2.6" strokeLinecap="round" /><path d="M9 16v8M23 16v8" stroke="#14040a" strokeWidth="3.2" strokeLinecap="round" /><path d="M16 15V6m0 0-3.2 3.2M16 6l3.2 3.2" fill="none" stroke="#14040a" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Gameplan <b>Gym</b>
           </span>
           <button className="avatar" onClick={() => go("profil")} aria-label="Profil">
@@ -429,7 +415,7 @@ function Today(props: {
         </div>
         <p className="type" style={{ color: day.type === "rest" ? "var(--muted)" : TYPE_COLOR[day.type] }}>{DAY_TYPES[day.type].name}</p>
         <p className="muted" style={{ margin: 0 }}>{dayPurpose(day)}</p>
-        {[...suggestion.notes, ...suggestion.tips].map((n) => (
+        {[...suggestion.notes, ...suggestion.tips.filter((t) => t !== QUALITY_TIP)].map((n) => (
           <p key={n} className="notice" style={{ marginBottom: 0 }}>{n}</p>
         ))}
         {props.little !== null && (
@@ -551,13 +537,6 @@ function Calendar(props: {
   return (
     <>
       <h2 className="page">Kalender</h2>
-      <div className="chips" style={{ marginBottom: 14 }}>
-        {SCENARIOS.map((s) => (
-          <button key={s.key} className="chip" aria-pressed={props.scenario === s.key} onClick={() => props.setScenario(s.key)}>
-            {s.name}
-          </button>
-        ))}
-      </div>
       {[0, 1, 2].map((wk) => {
         const days = props.weeks.slice(7 + wk * 7, 14 + wk * 7);
         return (
@@ -667,9 +646,6 @@ function Workout(props: {
         ) : (
           <span className="warn">{props.queue} set sparas när nätet är tillbaka</span>
         )}
-        <button className="chip" style={{ height: 30, fontSize: 12 }} aria-pressed={!props.online} onClick={() => props.setOnline(!props.online)}>
-          {props.online ? "Testa utan nät" : "Nätet tillbaka"}
-        </button>
       </div>
       <h2 className="page">
         <span className="md" style={{ ["--c" as string]: "#ff3346", verticalAlign: "middle", marginRight: 8 }}>{wo.label}</span>
@@ -779,7 +755,7 @@ function Progress({ done }: { done: { label: string; type: DayType }[] }) {
             ))}
           </svg>
         </div>
-        <p className="small faint" style={{ margin: 0 }}>Exempeldata · 5 reps, 2 reps kvar</p>
+        <p className="small faint" style={{ margin: 0 }}>5 reps, 2 reps kvar</p>
       </section>
 
       <h3>Pass per vecka</h3>

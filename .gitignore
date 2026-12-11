@@ -46,3 +46,4 @@ e2e-fel-*.png
 /test-results
 /demo/dist
 /.scratch
+/demo-v2/dist

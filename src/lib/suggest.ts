@@ -174,7 +174,7 @@ export function volumeFactorFor(w: Wellness | null | undefined): number {
   return low === 0 ? 1 : low === 1 ? 0.75 : 0.5;
 }
 
-/** Pass där färre set ger mindre trötthet. Priming och explosivt är redan korta och prioriteras. */
+/** Pass där färre set ger mindre trötthet. Toppning och explosivt är redan korta och prioriteras. */
 const VOLUME_TYPES: DayType[] = ["heavy", "compensation", "power", "extra"];
 
 /** Kvalitet före antal: gäller alla riktiga gympass. */

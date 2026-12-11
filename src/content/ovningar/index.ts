@@ -16,6 +16,16 @@ export function getExercise(slug: string): Exercise | undefined {
   return BY_SLUG.get(slug);
 }
 
+/** Lägger till eller ersätter en övning (egna övningar). */
+export function registerExercise(e: Exercise): void {
+  const existing = BY_SLUG.get(e.slug);
+  if (existing) Object.assign(existing, e);
+  else {
+    EXERCISES.push(e);
+    BY_SLUG.set(e.slug, e);
+  }
+}
+
 export function canDo(e: Exercise, equipment: Equipment, maxLevel: Level): boolean {
   return EQUIPMENT_RANK[e.needs] <= EQUIPMENT_RANK[equipment] && e.level <= maxLevel;
 }

@@ -200,3 +200,58 @@ describe("hjälpfunktioner", () => {
     expect(mdForDate("2026-12-31", [m("2027-01-02")], team("2026-12-29", "2026-12-31")).label).toBe("MD-1");
   });
 });
+
+describe("vilodag efter match (inställning)", () => {
+  const SUN = "2027-01-03";
+  it("Ja (standard): vila dagen efter", () => {
+    expect(summary(planDays(SUN, 1, SATURDAYS, TEAM_WEEK))).toEqual(["Vila:recovery"]);
+  });
+
+  it("Nej, aldrig: dagen efter match är tung styrka och resten räknas om", () => {
+    expect(summary(planDays(SUN, 6, SATURDAYS, TEAM_WEEK, { restAfterMatch: "never" }))).toEqual([
+      "MD+1:heavy", // sön
+      "MD+2:power", // mån
+      "MD+3:extra", // tis
+      "–:rest", // ons
+      "MD-2:explosive", // tor
+      "MD-1:priming", // fre
+    ]);
+  });
+
+  it("Nej: dagen efter är en passdag bara om laget tränar då", () => {
+    expect(summary(planDays(SUN, 1, SATURDAYS, TEAM_WEEK, { restAfterMatch: "no" }))).toEqual(["Vila:recovery"]);
+    expect(summary(planDays(SUN, 1, SATURDAYS, [...TEAM_WEEK, ...team(SUN)], { restAfterMatch: "no" }))).toEqual(["MD+1:heavy"]);
+  });
+
+  it("Oftast: vila vid en match i veckan, passdag dagen efter vid tät matchning", () => {
+    expect(summary(planDays(SUN, 1, SATURDAYS, TEAM_WEEK, { restAfterMatch: "mostly" }))).toEqual(["Vila:recovery"]);
+    // Match onsdag och lördag: torsdagen blir en passdag.
+    const tight = [m("2027-01-06"), m("2027-01-09")];
+    const [thu] = planDays("2027-01-07", 1, tight, TEAM_WEEK, { restAfterMatch: "mostly" });
+    expect(thu.session).toBe(true);
+    const [thuAlways] = planDays("2027-01-07", 1, tight, TEAM_WEEK);
+    expect(thuAlways.type).toBe("recovery");
+  });
+
+  it("spelade lite: kompensationspass även när dagen efter blir vila", () => {
+    expect(summary(planDays(SUN, 1, [m("2027-01-02", "X", true), ...SATURDAYS.slice(1)], TEAM_WEEK, { restAfterMatch: "no" }))).toEqual(["Extra:compensation"]);
+  });
+});
+
+describe("egna justeringar i kalendern", () => {
+  it("en dag man inte kan träna tas bort och passen räknas om", () => {
+    const week = planWeek(MON, SATURDAYS, TEAM_WEEK);
+    const adjusted = planDays(MON, 7, SATURDAYS, TEAM_WEEK, { blocked: ["2027-01-05"] });
+    expect(week[1].label).toBe("MD+2");
+    expect(summary(adjusted)).toEqual(["MD+1:heavy", "–:rest", "–:rest", "MD-2:explosive", "MD-1:priming", "MD:match", "Vila:recovery"]);
+    expect(adjusted[1].blocked).toBe(true);
+  });
+
+  it("en dag kan få en annan passtyp", () => {
+    const days = planDays(MON, 7, SATURDAYS, TEAM_WEEK, { overrides: { "2027-01-06": "heavy", "2027-01-04": "rest", "2027-01-09": "heavy" } });
+    expect(summary(days)[2]).toBe("Extra:heavy");
+    expect(days[2].overridden).toBe(true);
+    expect(summary(days)[0]).toBe("–:rest");
+    expect(summary(days)[5]).toBe("MD:match"); // matchdagen går inte att ändra
+  });
+});

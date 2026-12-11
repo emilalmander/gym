@@ -53,6 +53,8 @@ export type Exercise = {
   mistakes: string[];
   /** Varför övningen hjälper en handbollsspelare. */
   why: string;
+  /** Länk till en film (YouTube, Instagram, TikTok …), läggs till av tränaren/admin. */
+  video?: string;
 };
 
 export const EQUIPMENT_RANK: Record<Equipment, number> = { kroppsvikt: 0, hemma: 1, gym: 2 };

@@ -41,7 +41,7 @@ export const EXERCISE_TABS: ExerciseTab[] = [
   { key: "explosivt", name: "Explosivt", md: "MD-2", patterns: ["hopp", "kast", "snabblyft"], exclude: ["frivandning-hang"] },
   {
     key: "priming",
-    name: "Priming",
+    name: "Toppning",
     md: "MD-1",
     patterns: [],
     include: ["speed-clean", "kettlebell-swing", "boxhopp", "upphopp-landning", "bandassisterade-hopp", "sidohopp-skater", "mb-brostkast"],

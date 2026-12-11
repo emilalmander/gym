@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { alternativesFor, canDo, EQUIPMENT_LABEL, EXERCISE_TABS, EXERCISES, getExercise, inTab, searchExercises, type Equipment, type Level } from "@/content/ovningar";
 import { describePrescription } from "@/lib/suggest";
+import { quickPick, varySession } from "@/lib/variation";
 import { defaultItem, getCategory, TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateItem } from "@/lib/templates";
 import type { DayType } from "@/lib/md";
 
@@ -373,6 +374,17 @@ function Editor(props: {
                   )}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <button className="btn glass sm" aria-expanded={swap === i} onClick={() => setSwap(swap === i ? null : i)}>Byt övning</button>
+                    <button
+                      className="btn glass sm"
+                      title="Slumpa en annan övning"
+                      aria-label={`Quick pick för ${e.name}`}
+                      onClick={() => {
+                        const p = quickPick(it.slug, items.map((x) => x.slug), props.coach ? "gym" : props.equipment, props.coach ? 3 : props.maxLevel);
+                        if (p) patch(i, { slug: p.slug });
+                      }}
+                    >
+                      🎲
+                    </button>
                     <button className="btn glass sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Flytta upp">↑</button>
                     <button className="btn glass sm" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="Flytta ner">↓</button>
                     <button
@@ -427,6 +439,17 @@ function Editor(props: {
       ) : (
         <button className="btn glass" style={{ width: "100%", marginTop: 10 }} onClick={() => setPicker(true)}>
           + Lägg till övning
+        </button>
+      )}
+      {items.length > 1 && (
+        <button
+          className="btn glass"
+          style={{ width: "100%", marginTop: 8 }}
+          onClick={() =>
+            change(varySession(items, { seed: String(Math.random()), amount: 0.6, equipment: props.coach ? "gym" : props.equipment, maxLevel: props.coach ? 3 : props.maxLevel }))
+          }
+        >
+          🎲 Be appen slumpa övningarna
         </button>
       )}
 

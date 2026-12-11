@@ -7,16 +7,17 @@
 // MD = matchdag. VIKTIGT: MD+1, MD+2, MD-2 och MD-1 räknar GYMPASS, inte
 // kalenderdagar:
 //   MD+1  första passet efter förra matchen   – tung styrka, 30–45 min
-//   MD+2  andra passet efter förra matchen    – kraft och assistans, 20–25 min
+//   MD+2  andra passet efter förra matchen    – power, 20–25 min
 //   MD-2  näst sista passet före nästa match  – explosivt helkropp, ~15 min
-//   MD-1  sista passet före nästa match       – priming, ~10 min, 2–3 övningar
+//   MD-1  sista passet före nästa match       – toppning, ~10 min, 2–3 övningar
 //
 // Regler (se docs/PLAN.md och tests/unit/md.test.ts):
 // 1. Matchdatumen bestämmer cykeln. Passen placeras relativt matcherna, inte
 //    på fasta veckodagar.
-// 2. Dagen efter en match är alltid återhämtningsdag. Den som spelade lite
-//    eller inte alls kan i stället köra ett extra tungt pass den dagen
-//    (individuell justering, cykeln för laget ändras inte).
+// 2. Dagen efter en match är återhämtningsdag (standard, går att ändra med
+//    `restAfterMatch`, se nedan). Den som spelade lite eller inte alls kan i
+//    stället köra ett extra tungt pass den dagen (individuell justering,
+//    cykeln för laget ändras inte).
 // 3. Passdagar är dagar med planträning eller eget gympass. Har spelaren inte
 //    lagt in någon träning mellan två matcher räknas alla dagar. Utan match
 //    och utan inlagd träning räknas måndag, tisdag, torsdag och fredag.
@@ -30,6 +31,16 @@
 // 6. Utan match i närheten (försäsong, uppehåll) blir passen utvecklingspass
 //    (UTV) som varvar tung styrka och kraft, med början varje vecka.
 // 7. Tuff planträning samma dag som ett tungt pass → undvik tung underkropp.
+// 8. Spelaren kan justera planen: dagar man inte kan träna (`blocked`) tas
+//    bort och passen räknas om, och en enskild dag kan få en annan passtyp
+//    (`overrides`).
+//
+// Vilodag efter match (`restAfterMatch`), som lag eller spelare väljer:
+//   always  Ja – alltid vila dagen efter match (standard).
+//   mostly  Oftast – vila, men vid tät matchning (högst 4 dagar till nästa
+//           match) blir dagen efter en passdag, eftersom det är längst till nästa match.
+//   no      Nej – dagen efter är en vanlig passdag om det är en träningsdag.
+//   never   Nej, aldrig vila – dagen efter match är alltid MD+1.
 // =====================================================================
 import { addDays, daysBetween, weekStartISO } from "@/lib/dates";
 
@@ -51,6 +62,24 @@ export type MatchInput = { date: string; opponent?: string | null; playedLittle?
 /** Planträning med laget (team) eller ett eget gympass som spelaren planerat (gym). */
 export type FieldInput = { date: string; intensity?: FieldIntensity; kind?: "team" | "gym" };
 
+export type RestAfterMatch = "always" | "mostly" | "no" | "never";
+
+export const REST_AFTER_MATCH: Record<RestAfterMatch, { name: string; text: string }> = {
+  always: { name: "Ja", text: "Alltid vila dagen efter match." },
+  mostly: { name: "Oftast", text: "Vila, men när matcherna ligger tätt (högst 4 dagar) blir dagen efter en passdag – det är då längst till nästa match." },
+  no: { name: "Nej", text: "Dagen efter match är en vanlig passdag om ni tränar då." },
+  never: { name: "Nej, aldrig", text: "Dagen efter match är alltid tung styrka (MD+1)." },
+};
+
+/** Spelarens egna justeringar av planen. */
+export type PlanOptions = {
+  restAfterMatch?: RestAfterMatch;
+  /** Dagar spelaren inte kan träna. */
+  blocked?: string[];
+  /** Annan passtyp en enskild dag. */
+  overrides?: Record<string, DayType>;
+};
+
 export type MdDay = {
   date: string;
   /** "MD", "MD+1", "MD+2", "MD+3", "MD-2", "MD-1", "UTV", "Vila", "Extra" eller "" (ingen etikett). */
@@ -71,6 +100,10 @@ export type MdDay = {
   plannedGym: boolean;
   /** Tuff planträning samma dag som ett tungt pass. */
   avoidHeavyLowerBody: boolean;
+  /** Spelaren kan inte träna den här dagen. */
+  blocked: boolean;
+  /** Spelaren har själv valt passtyp den här dagen. */
+  overridden: boolean;
 };
 
 export const DAY_TYPES: Record<DayType, { name: string; short: string; minutes: string | null; session: boolean; heavy: boolean }> = {
@@ -78,10 +111,10 @@ export const DAY_TYPES: Record<DayType, { name: string; short: string; minutes: 
   recovery: { name: "Återhämtning", short: "Vila", minutes: null, session: false, heavy: false },
   compensation: { name: "Extra tung styrka", short: "Extra", minutes: "30–45 min", session: true, heavy: true },
   heavy: { name: "Tung styrka", short: "Tung", minutes: "30–45 min", session: true, heavy: true },
-  power: { name: "Kraft och assistans", short: "Kraft", minutes: "20–25 min", session: true, heavy: false },
+  power: { name: "Power", short: "Power", minutes: "20–25 min", session: true, heavy: false },
   extra: { name: "Extrapass", short: "Extra", minutes: "15–20 min", session: true, heavy: false },
   explosive: { name: "Explosivt helkropp", short: "Explosivt", minutes: "ca 15 min", session: true, heavy: false },
-  priming: { name: "Priming", short: "Priming", minutes: "ca 10 min", session: true, heavy: false },
+  priming: { name: "Toppning", short: "Toppning", minutes: "ca 10 min", session: true, heavy: false },
   rest: { name: "Inget gympass", short: "–", minutes: null, session: false, heavy: false },
 };
 
@@ -154,8 +187,11 @@ function planSegment(candidates: string[], prev: string | null, next: string | n
  * MD-plan för `count` dagar från och med `from`. Matcher och träningar
  * utanför perioden räknas också, så att etiketterna blir rätt vid kanterna.
  */
-export function planDays(from: string, count: number, matches: MatchInput[], fieldSessions: FieldInput[] = []): MdDay[] {
+export function planDays(from: string, count: number, matches: MatchInput[], fieldSessions: FieldInput[] = [], options: PlanOptions = {}): MdDay[] {
   const to = addDays(from, count - 1);
+  const restMode = options.restAfterMatch ?? "always";
+  const blocked = new Set(options.blocked ?? []);
+  const overrides = options.overrides ?? {};
 
   const matchDates = [...new Set(matches.map((m) => m.date.slice(0, 10)))].sort();
   const opponentsByDate = new Map<string, string[]>();
@@ -200,21 +236,28 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
     if (segStart > segEnd || segEnd < from || segStart > to) continue;
 
     // Regel 2: dagen efter matchen.
+    const gap = prev && next ? daysBetween(prev, next) : Infinity;
+    const restDay = restMode === "always" || (restMode === "mostly" && gap > 4);
+    const forceDayAfter = restMode === "never" || (restMode === "mostly" && gap <= 4);
+    const afterMatch = (): Plan => (playedLittle.get(prev!) ? { label: "Extra", type: "compensation" } : { label: "Vila", type: "recovery" });
     let first = segStart;
-    if (prev) {
-      plans.set(segStart, playedLittle.get(prev) ? { label: "Extra", type: "compensation" } : { label: "Vila", type: "recovery" });
+    if (prev && restDay) {
+      plans.set(segStart, afterMatch());
       first = addDays(segStart, 1);
     }
     if (first > segEnd) continue;
 
-    // Regel 3: passdagar.
-    const days = range(first, segEnd);
+    // Regel 3: passdagar. Regel 8: dagar spelaren inte kan träna räknas inte.
+    const days = range(first, segEnd).filter((d) => !blocked.has(d));
     const training = days.filter(isTrainingDay);
     // Utan inlagd träning: alla dagar mellan två matcher, annars mån, tis, tor och fre.
-    const candidates =
+    let candidates =
       training.length > 0 ? training : prev && next ? days : days.filter((d) => [0, 1, 3, 4].includes(daysBetween(weekStartISO(d), d)));
+    if (prev && !restDay && forceDayAfter && !blocked.has(segStart) && !candidates.includes(segStart)) candidates = [segStart, ...candidates];
 
     for (const [d, p] of planSegment(candidates, prev, next)) plans.set(d, p);
+    // Dagen efter matchen utan pass är fortfarande en återhämtningsdag.
+    if (prev && !restDay && !plans.has(segStart) && !blocked.has(segStart)) plans.set(segStart, afterMatch());
   }
 
   return range(from, to).map((date) => {
@@ -225,7 +268,11 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
       if (diff >= 0 && (dNext === null || diff < dNext)) dNext = diff;
       if (diff <= 0 && (dPrev === null || -diff < dPrev)) dPrev = -diff;
     }
-    const plan: Plan = dNext === 0 ? { label: "MD", type: "match" } : (plans.get(date) ?? { label: "", type: "rest" });
+    let plan: Plan = dNext === 0 ? { label: "MD", type: "match" } : blocked.has(date) ? { label: "", type: "rest" } : (plans.get(date) ?? { label: "", type: "rest" });
+    const override = dNext !== 0 && !blocked.has(date) ? overrides[date] : undefined;
+    if (override && override !== plan.type) {
+      plan = override === "rest" ? { label: "", type: "rest" } : { label: DAY_TYPES[plan.type].session ? plan.label : "Extra", type: override };
+    }
     const field = fieldByDate.get(date) ?? null;
     return {
       date,
@@ -239,6 +286,8 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
       field,
       plannedGym: gymDates.has(date),
       avoidHeavyLowerBody: field === "hard" && DAY_TYPES[plan.type].heavy,
+      blocked: blocked.has(date),
+      overridden: Boolean(override && override !== plans.get(date)?.type),
     };
   });
 }
@@ -271,9 +320,9 @@ export function dayPurpose(day: MdDay): string {
     case "explosive":
       return "Laddade hopp, medicinboll och explosiva helkroppsrörelser. Ingen trötthet.";
     case "priming":
-      return "Två–tre explosiva övningar med mycket låg volym. Väck nervsystemet inför matchen.";
+      return "Toppning: två–tre explosiva övningar med mycket låg volym. Väck nervsystemet inför matchen.";
     case "rest":
-      return "Inget gympass planerat.";
+      return day.blocked ? "Du har markerat att du inte kan träna den här dagen. Passen runt omkring är omräknade." : "Inget gympass planerat.";
   }
 }
 

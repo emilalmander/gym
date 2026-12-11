@@ -22,7 +22,7 @@ bara matcher, passdagar och spelarens egen belastning.
 | MD+2 | Andra passet efter förra matchen | 20–25 min | Explosiva lyft, kompletterande styrka, skadeförebyggande, egna svagheter |
 | MD+3 … | Pass däremellan | 15–20 min | Korta extrapass (skadeförebyggande, svagheter). Vid långt uppehåll varvas tungt och kraft |
 | MD-2 | Näst sista passet före nästa match | ca 15 min | Laddade hopp, medicinboll, explosivt helkropp. Gärna i anslutning till sista taktiska planträningen |
-| MD-1 | Sista passet före nästa match | ca 10 min | Priming: 2–3 övningar (speed clean, boxhopp, accelererade hopp), mycket låg volym |
+| MD-1 | Sista passet före nästa match | ca 10 min | Toppning: 2–3 övningar (speed clean, boxhopp, accelererade hopp), mycket låg volym |
 | UTV | Ingen match i närheten | – | Utvecklingspass som varvar tung styrka och kraft |
 
 Så räknas passen:
@@ -57,7 +57,7 @@ extra tunga pass, kraftpass och extrapass sänks av:
 | 7. Tuff handbollsträning samma dag | × 0,8 och ingen tung underkropp |
 | 10. Täta matcher (färre än fyra passdagar mellan två matcher) | × 0,75, inget extra fokusövning och inga fokusblock – fart och kvalitet går före |
 
-Faktorerna multipliceras men går aldrig under 0,5. Priming (MD-1) och explosivt (MD-2) är redan korta
+Faktorerna multipliceras men går aldrig under 0,5. Toppning (MD-1) och explosivt (MD-2) är redan korta
 och behåller sin volym: inför match prioriteras de.
 
 **8. Kvalitet före antal.** Loggningen visar "avsluta serien när farten eller tekniken sjunker". Antal set

@@ -16,7 +16,9 @@ import {
 } from "@/content/ovningar";
 import { addDays, daysBetween, formatDate, todayISO, weekStartISO } from "@/lib/dates";
 import { EXPERIENCE, FOCUS, FOCUS_KEYS, POSITIONS, maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
-import { DAY_TYPES, dayPurpose, mdSortKey, planDays, type DayType, type FieldInput, type MatchInput, type MdDay } from "@/lib/md";
+import { DAY_TYPES, dayPurpose, mdSortKey, planDays, type DayType, type FieldInput, type MatchInput, type MdDay, type RestAfterMatch } from "@/lib/md";
+import { progressionHint, quickPick, varySession, VARIATION, type ProgressionHint, type VariationKey } from "@/lib/variation";
+import { CoachQuestions, Concept, DayEditor, ExerciseForm, RestQuestion, VideoLink, type Team } from "./extras";
 import { describePrescription, QUALITY_TIP, suggestSession, type Prescription, type Wellness } from "@/lib/suggest";
 import type { TemplateItem } from "@/lib/templates";
 import { CoachTemplates, MyTemplates, SEED_COACH, SEED_MINE, type DemoTemplate } from "./templates";
@@ -37,7 +39,8 @@ export const TYPE_COLOR: Record<DayType, string> = {
   rest: "rgb(255 255 255 / .1)",
 };
 
-type Scenario = "vanlig" | "tva" | "cup" | "ingen";
+type Scenario = "vanlig" | "tva" | "cup" | "ingen" | "glest";
+const SCENARIO_NAME: Record<Scenario, string> = { vanlig: "En match i veckan", tva: "Två i veckan", cup: "Cuphelg", glest: "Var tionde dag", ingen: "Uppehåll" };
 
 function scenarioMatches(s: Scenario): MatchInput[] {
   const w = (week: number, day: number, opponent: string) => ({ date: addDays(MON, week * 7 + day), opponent });
@@ -48,10 +51,19 @@ function scenarioMatches(s: Scenario): MatchInput[] {
       return [w(-1, 5, "IK Norrsken"), w(0, 2, "HK Vågen"), w(0, 5, "Lugi"), w(1, 5, "Redbergslid"), w(2, 2, "Kärra"), w(2, 5, "Önnered")];
     case "cup":
       return [w(-1, 5, "IK Norrsken"), w(0, 4, "Cup: Kroppskultur"), w(0, 5, "Cup: Önnered"), w(0, 5, "Cup: Kärra"), w(0, 6, "Cup: final"), w(1, 5, "Lugi"), w(2, 5, "Redbergslid")];
+    case "glest":
+      return [w(-1, 5, "IK Norrsken"), w(1, 1, "HK Vågen"), w(2, 4, "Lugi")];
     case "ingen":
       return [];
   }
 }
+/** Matcher med ett bestämt antal dagar emellan, för att se hur planen reagerar. */
+function gapMatches(gap: number): MatchInput[] {
+  const out: MatchInput[] = [];
+  for (let d = addDays(MON, -2), i = 0; d <= addDays(MON, 21); d = addDays(d, gap), i++) out.push({ date: d, opponent: `Match ${i + 1}` });
+  return out;
+}
+
 // Laget tränar måndag, tisdag (tuff), torsdag och fredag.
 const SAMPLE_FIELD: FieldInput[] = [-1, 0, 1, 2].flatMap((wk) =>
   [0, 1, 3, 4].map((d) => ({ date: addDays(MON, wk * 7 + d), intensity: d === 1 ? ("hard" as const) : ("normal" as const), kind: "team" as const })),
@@ -65,10 +77,14 @@ type Profile = {
   equipment: Equipment;
   main: FocusKey;
   complements: FocusKey[];
+  role: "spelare" | "tranare";
+  restAfterMatch: RestAfterMatch | "team";
+  variation: VariationKey;
+  progression: "auto" | "ask" | "off";
 };
 
 type LoggedSet = { kg: string; reps: string; rir: number | null; done: boolean };
-type Screen = "hem" | "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil" | "tranare" | "minapass";
+type Screen = "hem" | "idag" | "kalender" | "pass" | "utveckling" | "ovningar" | "profil" | "tranare" | "minapass" | "om";
 
 // ------------------------------------------------------------------ Ikoner
 const I = {
@@ -80,6 +96,9 @@ const I = {
   chart: "M4 20V10m6 10V4m6 16v-7m4 7H3",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   plan: "M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h3",
+  info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01",
+  team: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM21 19v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74",
+  user: "M20 21v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
 };
 function Icon({ d }: { d: string }) {
   return (
@@ -136,7 +155,19 @@ function App() {
     equipment: "gym",
     main: "explosivitet",
     complements: ["axelstabilitet", "lopstyrka"],
+    role: "spelare",
+    restAfterMatch: "team",
+    variation: "little",
+    progression: "auto",
   });
+  const [team, setTeam] = useState<Team>({ name: "F15 Testlaget", level: "ungdom", sessions: 4, restAfterMatch: "always" });
+  const [blocked, setBlocked] = useState<string[]>([]);
+  const [overrides, setOverrides] = useState<Record<string, DayType>>({});
+  const [gap, setGap] = useState<number | null>(null);
+  const [reroll, setReroll] = useState<Record<string, number>>({});
+  const [, setExVersion] = useState(0);
+  const isCoach = profile.role === "tranare";
+  const restAfterMatch = profile.restAfterMatch === "team" ? team.restAfterMatch : profile.restAfterMatch;
   const [wellness, setWellness] = useState<Partial<Wellness>>({});
   const [little, setLittle] = useState<string[]>([]);
   const [blocks, setBlocks] = useState<PreventionKey[]>([]);
@@ -153,10 +184,11 @@ function App() {
     .map((t) => ({ ...t, personal: t.share.mode === "some" }));
 
   const matches = useMemo(
-    () => [...scenarioMatches(scenario), ...extraMatches].map((m) => ({ ...m, playedLittle: little.includes(m.date) })),
-    [scenario, extraMatches, little],
+    () => [...(gap ? gapMatches(gap) : scenarioMatches(scenario)), ...extraMatches].map((m) => ({ ...m, playedLittle: little.includes(m.date) })),
+    [scenario, gap, extraMatches, little],
   );
-  const weeks = useMemo(() => planDays(addDays(MON, -7), 28, matches, field), [matches, field]);
+  const weeks = useMemo(() => planDays(addDays(MON, -7), 28, matches, field, { restAfterMatch, blocked, overrides }), [matches, field, restAfterMatch, blocked, overrides]);
+  const autoWeeks = useMemo(() => planDays(addDays(MON, -7), 28, matches, field, { restAfterMatch, blocked }), [matches, field, restAfterMatch, blocked]);
   const day = weeks.find((d) => d.date === selected) ?? weeks[7];
 
   const w: Wellness | null =
@@ -179,9 +211,22 @@ function App() {
       }),
     [day, profile, w, done.length, blocks],
   );
-  const items = suggestion.items.map((p, i) => (swaps[i] ? { ...p, slug: swaps[i] } : p));
+  const level = maxLevelFor(profile.experience);
+  const varied = useMemo(
+    () =>
+      varySession(suggestion.items, {
+        seed: `${weekStartISO(day.date)}-${day.type}-${reroll[day.date] ?? 0}`,
+        amount: reroll[day.date] ? 1 : VARIATION[profile.variation].amount,
+        equipment: profile.equipment,
+        maxLevel: level,
+        keepSources: PREVENTION_BLOCKS.map((b) => b.key),
+      }),
+    [suggestion.items, day.date, day.type, reroll, profile.variation, profile.equipment, level],
+  );
+  const items = varied.map((p, i) => (swaps[i] ? { ...p, slug: swaps[i] } : p));
 
-  const go = (s: Screen) => {
+  const go = (target: Screen) => {
+    const s = isCoach && target === "hem" ? "tranare" : target;
     setSheet(null);
     setAllOpen(false);
     if (s === "hem") {
@@ -191,6 +236,53 @@ function App() {
     setScreen(s);
     window.scrollTo({ top: 0 });
   };
+  const bump = () => setExVersion((v) => v + 1);
+
+  function editDay(date: string) {
+    const d = weeks.find((x) => x.date === date)!;
+    const auto = autoWeeks.find((x) => x.date === date)!;
+    setSheet(
+      <DayEditor
+        key={date + JSON.stringify(overrides[date]) + blocked.includes(date)}
+        day={d}
+        auto={auto}
+        blocked={blocked.includes(date)}
+        override={overrides[date]}
+        onBlocked={(v) => {
+          setBlocked(v ? [...blocked, date] : blocked.filter((x) => x !== date));
+          setSheet(null);
+        }}
+        onOverride={(t) => {
+          const next = { ...overrides };
+          if (t) next[date] = t;
+          else delete next[date];
+          setOverrides(next);
+          setSheet(null);
+        }}
+        onOpen={() => pick(date)}
+      />,
+    );
+  }
+
+  function quick(i: number) {
+    const p = quickPick(items[i].slug, items.map((x) => x.slug), profile.equipment, level);
+    if (p) setSwaps({ ...swaps, [i]: p.slug });
+  }
+
+  function applyHint(i: number, hint: ProgressionHint) {
+    if (!workout) return;
+    if (hint.kind === "weight") {
+      setWorkout({ ...workout, sets: workout.sets.map((row, j) => (j === i ? row.map((x) => (x.done ? x : { ...x, kg: String(hint.to).replace(".", ",") })) : row)) });
+    } else if (hint.kind === "set") {
+      setWorkout({
+        ...workout,
+        items: workout.items.map((p, j) => (j === i ? { ...p, sets: p.sets + 1 } : p)),
+        sets: workout.sets.map((row, j) => (j === i ? [...row, { kg: "", reps: "", rir: null, done: false }] : row)),
+      });
+    } else {
+      setWorkout({ ...workout, items: workout.items.map((p, j) => (j === i ? { ...p, reps: p.reps.replace(/\d+$/, (n) => String(Number(n) + 2)) } : p)) });
+    }
+  }
   const pick = (date: string) => {
     setSelected(date);
     setSwaps({});
@@ -266,9 +358,31 @@ function App() {
             <li key={m}>{m}</li>
           ))}
         </ul>
-        <p className="small" style={{ fontWeight: 700, marginBottom: 4 }}>Därför hjälper den dig</p>
-        <p className="muted small" style={{ marginTop: 0 }}>{e.why}</p>
+        {e.why && (
+          <>
+            <p className="small" style={{ fontWeight: 700, marginBottom: 4 }}>Därför hjälper den dig</p>
+            <p className="muted small" style={{ marginTop: 0 }}>{e.why}</p>
+          </>
+        )}
+        <VideoLink url={e.video} />
+        {isCoach && (
+          <button className="btn glass" style={{ width: "100%", marginTop: 8 }} onClick={() => editExercise(slug)}>
+            Ändra övningen
+          </button>
+        )}
       </>,
+    );
+  }
+
+  function editExercise(slug?: string) {
+    setSheet(
+      <ExerciseForm
+        exercise={slug ? getExercise(slug) : undefined}
+        onDone={(e) => {
+          bump();
+          showExercise(e.slug);
+        }}
+      />,
     );
   }
 
@@ -329,6 +443,20 @@ function App() {
               blocks={blocks}
               setBlocks={setBlocks}
               onSwap={swap}
+              onQuick={quick}
+              onReroll={() => {
+                setReroll({ ...reroll, [day.date]: (reroll[day.date] ?? 0) + 1 });
+                setSwaps({});
+              }}
+              rerolled={Boolean(reroll[day.date])}
+              onBack={() => {
+                const next = { ...reroll };
+                delete next[day.date];
+                setReroll(next);
+                setSwaps({});
+              }}
+              variation={VARIATION[profile.variation].name}
+              onConcept={() => go("om")}
               onInfo={showExercise}
               onStart={startWorkout}
             />
@@ -339,9 +467,20 @@ function App() {
               scenario={scenario}
               setScenario={(s) => {
                 setScenario(s);
+                setGap(null);
                 setExtraMatches([]);
               }}
-              onPick={pick}
+              onPick={editDay}
+              gap={gap}
+              setGap={(g) => {
+                setGap(g);
+                setExtraMatches([]);
+              }}
+              adjustments={blocked.length + Object.keys(overrides).length}
+              onReset={() => {
+                setBlocked([]);
+                setOverrides({});
+              }}
               onAddMatch={(m) => setExtraMatches([...extraMatches, m])}
               onAddField={(f) => setField([...field, f])}
             />
@@ -363,6 +502,8 @@ function App() {
                 if (!online && s.done) setQueue(queue + 1);
               }}
               onInfo={showExercise}
+              progression={profile.progression}
+              onApply={applyHint}
               onFinish={() => {
                 if (workout) setDone([...done, { date: workout.date, label: workout.label, type: workout.type }]);
                 setWorkout(null);
@@ -372,11 +513,12 @@ function App() {
             />
           )}
           {screen === "utveckling" && <Progress done={done} />}
-          {screen === "ovningar" && <Bank equipment={profile.equipment} onInfo={showExercise} />}
-          {screen === "profil" && <ProfileView profile={profile} setProfile={setProfile} onCoach={() => go("tranare")} />}
+          {screen === "ovningar" && <Bank equipment={profile.equipment} onInfo={showExercise} admin={isCoach} onNew={() => editExercise()} />}
+          {screen === "profil" && <ProfileView profile={profile} setProfile={setProfile} team={team} setTeam={setTeam} onCoach={() => go("tranare")} />}
+          {screen === "om" && <Concept />}
           {screen === "tranare" && (
-            <Coach profile={profile} done={done.length}>
-              <CoachTemplates templates={coachT} setTemplates={setCoachT} members={[profile.name, "Vera", "Sam"]} />
+            <Coach profile={isCoach ? { ...profile, name: "Alex" } : profile} done={done.length} team={team.name}>
+              <CoachTemplates templates={coachT} setTemplates={setCoachT} members={[isCoach ? "Alex" : profile.name, "Vera", "Sam"]} />
             </Coach>
           )}
           {screen === "minapass" && (
@@ -393,7 +535,7 @@ function App() {
           )}
         </main>
 
-        {workout && screen !== "pass" && screen !== "hem" && (
+        {workout && !isCoach && screen !== "pass" && screen !== "hem" && (
           <button className="livebar glass" onClick={() => go("pass")}>
             <span className="dot-live" />
             <b>Pass pågår</b>
@@ -418,7 +560,8 @@ function App() {
                     ["Utveckling", "Kurvor och historik", () => go("utveckling"), I.chart],
                     ["Övningar", "Övningar per passtyp", () => go("ovningar"), I.list],
                     ["Mitt lag", "Lag och delning", () => go("tranare"), I.list],
-                    ["Profil", "Om dig och dina data", () => go("profil"), I.today],
+                    ["Profil", "Om dig och dina data", () => go("profil"), I.user],
+                    ["Om upplägget", "Microdosing och MD-dagarna", () => go("om"), I.info],
                   ] as const
                 ).map(([label, text, click, d], i) => (
                   <button key={label} className="glass page" onClick={click}>
@@ -434,6 +577,18 @@ function App() {
           </div>
         )}
 
+        {isCoach ? (
+          <nav className="bottom glass" aria-label="Huvudmeny">
+            <NavBtn label="Övningar" d={I.list} on={screen === "ovningar"} click={() => go("ovningar")} />
+            <NavBtn label="Om upplägget" d={I.info} on={screen === "om"} click={() => go("om")} />
+            <button onClick={() => go("tranare")} aria-current={screen === "tranare" ? "page" : undefined}>
+              <span className="orb"><Icon d={I.team} /></span>
+              <span>Laget</span>
+            </button>
+            <NavBtn label="Kalender" d={I.cal} on={screen === "kalender"} click={() => go("kalender")} />
+            <NavBtn label="Profil" d={I.user} on={screen === "profil"} click={() => go("profil")} />
+          </nav>
+        ) : (
         <nav className="bottom glass" aria-label="Huvudmeny">
           <NavBtn label="Idag" d={I.today} on={screen === "idag"} click={() => go("idag")} />
           <NavBtn label="Kalender" d={I.cal} on={screen === "kalender"} click={() => go("kalender")} />
@@ -444,6 +599,7 @@ function App() {
           <NavBtn label="Utveckling" d={I.chart} on={screen === "utveckling"} click={() => go("utveckling")} />
           <NavBtn label="Övningar" d={I.list} on={screen === "ovningar"} click={() => go("ovningar")} />
         </nav>
+        )}
 
         {sheet && (
           <div className="sheet" onClick={() => setSheet(null)}>
@@ -477,7 +633,7 @@ function WeekStrip({ week, selected, onPick }: { week: MdDay[]; selected: string
         <button key={d.date} className="day" aria-current={d.date === selected ? "date" : undefined} onClick={() => onPick(d.date)}>
           <span className="wd">{WD[i]}</span>
           <span className="dn" style={{ color: d.date === TODAY ? "var(--red)" : undefined }}>{Number(d.date.slice(8))}</span>
-          <Md day={d} />
+          {d.blocked ? <span className="md blocked" title="Kan inte träna">✕</span> : <span className={d.overridden ? "ovr" : undefined}><Md day={d} /></span>}
           {d.field && <span className="dot" title="Planträning" style={{ opacity: d.field === "hard" ? 1 : 0.45 }} />}
         </button>
       ))}
@@ -603,6 +759,12 @@ function Today(props: {
   blocks: PreventionKey[];
   setBlocks: (b: PreventionKey[]) => void;
   onSwap: (i: number) => void;
+  onQuick: (i: number) => void;
+  onReroll: () => void;
+  onBack: () => void;
+  rerolled: boolean;
+  variation: string;
+  onConcept: () => void;
   onInfo: (slug: string) => void;
   onStart: () => void;
 }) {
@@ -623,6 +785,8 @@ function Today(props: {
         </div>
         <p className="type" style={{ color: day.type === "rest" ? "var(--muted)" : TYPE_COLOR[day.type] }}>{DAY_TYPES[day.type].name}</p>
         <p className="muted" style={{ margin: 0 }}>{dayPurpose(day)}</p>
+        {day.overridden && <p className="small faint" style={{ margin: "6px 0 0" }}>Du har själv valt passtyp den här dagen (ändra i kalendern).</p>}
+        <button className="more" style={{ paddingBottom: 0 }} onClick={props.onConcept}>Varför det här passet?</button>
         {[...suggestion.notes, ...suggestion.tips.filter((t) => t !== QUALITY_TIP)].map((n) => (
           <p key={n} className="notice" style={{ marginBottom: 0 }}>{n}</p>
         ))}
@@ -679,11 +843,21 @@ function Today(props: {
         <span>{day.type === "match" ? "Uppvärmning" : day.type === "recovery" ? "Om du vill" : "Dagens pass"}</span>
         <span className="small muted" style={{ fontFamily: "Inter", textTransform: "none", letterSpacing: 0 }}>ca {suggestion.minutes} min</span>
       </h3>}
+      {day.session && items.length > 0 && (
+        <div className="reroll">
+          <button className="btn glass sm" onClick={props.onReroll}>🎲 Slumpa nytt pass</button>
+          {props.rerolled ? (
+            <button className="more" style={{ padding: 0 }} onClick={props.onBack}>Tillbaka till veckans pass</button>
+          ) : (
+            <span className="small faint">Variation: {props.variation.toLowerCase()} (ändra i profilen)</span>
+          )}
+        </div>
+      )}
       <div className="list">
         {items.map((p, i) => {
           const e = getExercise(p.slug)!;
           return (
-            <div key={i} className="glass row">
+            <div key={i} className="glass row" style={{ flexWrap: "wrap" }}>
               <button className="grow" style={{ textAlign: "left", background: "none", border: 0, padding: 0, cursor: "pointer" }} onClick={() => props.onInfo(p.slug)}>
                 <b>{e.name}</b>
                 <span className="small muted">{describePrescription(p, e.perSide)}</span>
@@ -691,7 +865,10 @@ function Today(props: {
               {p.superset && <span className="tag">Superset {p.superset}</span>}
               {p.source === "fokus" && <span className="tag focus">Fokus</span>}
               {p.source !== "bas" && p.source !== "fokus" && <span className="tag block">{PREVENTION_BLOCKS.find((b) => b.key === p.source)?.name}</span>}
-              <button className="btn glass sm" onClick={() => props.onSwap(i)}>Byt</button>
+              <span style={{ display: "flex", gap: 6 }}>
+                <button className="btn glass sm" onClick={() => props.onSwap(i)}>Byt</button>
+                <button className="btn glass sm" aria-label={`Quick pick för ${e.name}`} title="Slumpa en annan övning" onClick={() => props.onQuick(i)}>🎲</button>
+              </span>
             </div>
           );
         })}
@@ -735,6 +912,10 @@ function Calendar(props: {
   scenario: Scenario;
   setScenario: (s: Scenario) => void;
   onPick: (d: string) => void;
+  gap: number | null;
+  setGap: (g: number | null) => void;
+  adjustments: number;
+  onReset: () => void;
   onAddMatch: (m: MatchInput) => void;
   onAddField: (f: FieldInput) => void;
 }) {
@@ -745,6 +926,16 @@ function Calendar(props: {
   return (
     <>
       <h2 className="page">Kalender</h2>
+      <p className="small muted" style={{ marginTop: -8 }}>Tryck på en dag för att markera att du inte kan träna eller byta passtyp. Passen runt omkring räknas om.</p>
+      {props.adjustments > 0 && (
+        <div className="glass row" style={{ marginBottom: 12 }}>
+          <span className="grow">
+            <b>{props.adjustments === 1 ? "1 egen ändring" : `${props.adjustments} egna ändringar`}</b>
+            <span className="small muted">✕ = kan inte träna · ring = egen passtyp</span>
+          </span>
+          <button className="btn glass sm" onClick={props.onReset}>Återställ</button>
+        </div>
+      )}
       {[0, 1, 2].map((wk) => {
         const days = props.weeks.slice(7 + wk * 7, 14 + wk * 7);
         return (
@@ -768,6 +959,22 @@ function Calendar(props: {
           </section>
         );
       })}
+      <h3>Prova olika matchscheman</h3>
+      <div className="chips">
+        {(Object.keys(SCENARIO_NAME) as Scenario[]).map((k) => (
+          <button key={k} className="chip" aria-pressed={!props.gap && props.scenario === k} onClick={() => props.setScenario(k)}>
+            {SCENARIO_NAME[k]}
+          </button>
+        ))}
+      </div>
+      <p className="small muted" style={{ margin: "12px 0 6px", fontWeight: 600 }}>Dagar mellan matcherna</p>
+      <div className="chips" style={{ marginBottom: 16 }}>
+        {[2, 3, 4, 5, 6, 7, 10].map((g) => (
+          <button key={g} className="chip" aria-pressed={props.gap === g} onClick={() => props.setGap(g)}>
+            {g}
+          </button>
+        ))}
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <button className="btn red" onClick={() => setForm("match")}>+ Match</button>
         <button className="btn glass" onClick={() => setForm("field")}>+ Planträning</button>
@@ -826,10 +1033,13 @@ function Workout(props: {
   queue: number;
   onSet: (i: number, j: number, s: LoggedSet) => void;
   onInfo: (slug: string) => void;
+  progression: "auto" | "ask" | "off";
+  onApply: (i: number, hint: ProgressionHint) => void;
   onFinish: () => void;
   onToday: () => void;
 }) {
   const wo = props.workout;
+  const [handled, setHandled] = useState<number[]>([]);
   if (!wo) {
     return (
       <>
@@ -843,6 +1053,14 @@ function Workout(props: {
   }
   const total = wo.sets.flat().length;
   const ticked = wo.sets.flat().filter((s) => s.done).length;
+  // Progression bara på styrkepass – explosiva pass och toppning handlar om fart, inte vikt.
+  const strength = ["heavy", "compensation", "extra"].includes(wo.type);
+  const hints = wo.items.map((p) => (props.progression === "off" || !strength ? null : progressionHint(lastSets(p), p, getExercise(p.slug)!)));
+  const ask = props.progression === "ask" ? hints.findIndex((h, i) => h && !handled.includes(i)) : -1;
+  const handle = (i: number, apply: boolean) => {
+    if (apply) props.onApply(i, hints[i]!);
+    setHandled([...handled, i]);
+  };
   return (
     <>
       <div className="status">
@@ -865,6 +1083,18 @@ function Workout(props: {
         <li>{QUALITY_TIP}</li>
         <li>Du kan lämna sidan. Passet fortsätter och syns på Hem.</li>
       </ul>
+      {ask >= 0 && (
+        <div className="glass card" style={{ marginBottom: 12, borderColor: "rgb(159 240 196/.45)" }}>
+          <b>Dags att utmana dig lite?</b>
+          <p className="small muted" style={{ margin: "4px 0 10px" }}>
+            {getExercise(wo.items[ask].slug)!.name}: {hints[ask]!.text}
+          </p>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="btn red sm" onClick={() => handle(ask, true)}>Ja, gör det</button>
+            <button className="btn glass sm" onClick={() => handle(ask, false)}>Inte nu</button>
+          </div>
+        </div>
+      )}
       <div className="list" style={{ gap: 12 }}>
         {wo.items.map((p, i) => {
           const e = getExercise(p.slug)!;
@@ -883,6 +1113,17 @@ function Workout(props: {
                   {d}/{wo.sets[i].length}
                 </span>
               </div>
+              {props.progression === "auto" && hints[i] && !handled.includes(i) && (
+                <div className="hint">
+                  <span className="grow">↑ {hints[i]!.text}</span>
+                  <button className="btn sm red" onClick={() => handle(i, true)}>{hints[i]!.kind === "weight" ? "Använd" : "Lägg till"}</button>
+                </div>
+              )}
+              {lastSets(p).length > 0 && getExercise(p.slug)!.loadable && lastSets(p)[0].weight && (
+                <p className="small faint" style={{ margin: "8px 0 0" }}>
+                  Förra gången: {String(lastSets(p)[0].weight).replace(".", ",")} kg × {lastSets(p)[0].reps}
+                </p>
+              )}
               <div className="labels">
                 <span>Set</span>
                 <span>{e.loadable ? "Vikt kg" : "—"}</span>
@@ -938,6 +1179,19 @@ function Workout(props: {
       </button>
     </>
   );
+}
+
+/** Exempel på förra passets set, så att progressionen syns i demon. */
+function lastSets(p: Prescription): { weight: number | null; reps: number | null; rir: number | null }[] {
+  const e = getExercise(p.slug);
+  if (!e || e.unit !== "reps") return [];
+  let h = 0;
+  for (const c of p.slug) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const top = Math.max(...(p.reps.match(/\d+/g)?.map(Number) ?? [8]));
+  const easy = h % 3 !== 0;
+  const base: Partial<Record<string, number>> = { knaboj: 60, hoft: 70, enben: 16, press: 30, drag: 40, komplex: 24, snabblyft: 40 };
+  const weight = e.loadable ? (base[e.pattern] ?? 12) : null;
+  return Array.from({ length: p.sets }, () => ({ weight, reps: easy ? top : Math.max(1, top - 2), rir: easy ? 3 : 1 }));
 }
 
 // ------------------------------------------------------------------ Utveckling
@@ -1011,13 +1265,17 @@ function Progress({ done }: { done: { label: string; type: DayType }[] }) {
 }
 
 // ------------------------------------------------------------------ Övningsbank
-function Bank({ equipment, onInfo }: { equipment: Equipment; onInfo: (slug: string) => void }) {
+function Bank({ equipment, onInfo, admin, onNew }: { equipment: Equipment; onInfo: (slug: string) => void; admin: boolean; onNew: () => void }) {
   const [cat, setCat] = useState<string>("alla");
   const [q, setQ] = useState("");
   const list = EXERCISES.filter((e) => (cat === "alla" || e.category === cat) && e.name.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <h2 className="page">Övningar</h2>
+      <h2 className="page" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+        Övningar
+        {admin && <button className="btn red sm" onClick={onNew}>+ Ny övning</button>}
+      </h2>
+      {admin && <p className="small muted" style={{ marginTop: -8 }}>Som tränare kan du ändra namn, beskrivning, taggar och lägga till en filmlänk. Tryck på en övning.</p>}
       <input className="input" placeholder="Sök övning" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 12 }} />
       <div className="chips" style={{ marginBottom: 14 }}>
         {["alla", ...CATEGORY_ORDER].map((c) => (
@@ -1036,6 +1294,8 @@ function Bank({ equipment, onInfo }: { equipment: Equipment; onInfo: (slug: stri
                 {CATEGORY_LABEL[e.category]} · {EQUIPMENT_LABEL[e.needs]}
               </span>
             </span>
+            {e.video && <span className="tag block">▶ Film</span>}
+            {e.slug.startsWith("egen-") && <span className="tag focus">Egen</span>}
             {e.needs === "gym" && equipment !== "gym" && <span className="tag">Gym</span>}
           </button>
         )}
@@ -1065,7 +1325,7 @@ function Bank({ equipment, onInfo }: { equipment: Equipment; onInfo: (slug: stri
 }
 
 // ------------------------------------------------------------------ Profil (kom igång)
-function ProfileView({ profile, setProfile, onCoach }: { profile: Profile; setProfile: (p: Profile) => void; onCoach: () => void }) {
+function ProfileView({ profile, setProfile, team, setTeam, onCoach }: { profile: Profile; setProfile: (p: Profile) => void; team: Team; setTeam: (t: Team) => void; onCoach: () => void }) {
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setProfile({ ...profile, [k]: v });
   const toggleComplement = (f: FocusKey) => {
     if (f === profile.main) return;
@@ -1077,9 +1337,28 @@ function ProfileView({ profile, setProfile, onCoach }: { profile: Profile; setPr
     <>
       <h2 className="page">Profil</h2>
       <div className="field">
+        <label>Jag är</label>
+        <div className="seg">
+          {(
+            [
+              ["spelare", "Spelare"],
+              ["tranare", "Tränare"],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} aria-pressed={profile.role === k} onClick={() => set("role", k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field">
         <label htmlFor="n">Namn</label>
         <input id="n" className="input" value={profile.name} placeholder="Förnamn eller smeknamn" onChange={(e) => set("name", e.target.value)} />
       </div>
+      {profile.role === "tranare" ? (
+        <CoachQuestions team={team} setTeam={setTeam} />
+      ) : (
+      <>
       <div className="field">
         <label>Position</label>
         <div className="chips">
@@ -1137,12 +1416,46 @@ function ProfileView({ profile, setProfile, onCoach }: { profile: Profile; setPr
           ))}
         </div>
       </div>
+      <h3>Träningen</h3>
+      <RestQuestion label="Vilodag efter match" value={profile.restAfterMatch} onChange={(v) => set("restAfterMatch", v)} team={team.restAfterMatch} />
+      <div className="field">
+        <label>Hur mycket ska passen ändras från vecka till vecka?</label>
+        <div className="chips">
+          {(Object.keys(VARIATION) as VariationKey[]).map((k) => (
+            <button key={k} className="chip" aria-pressed={profile.variation === k} onClick={() => set("variation", k)}>
+              {VARIATION[k].name}
+            </button>
+          ))}
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>{VARIATION[profile.variation].text}</p>
+      </div>
+      <div className="field">
+        <label>Förslag på progression</label>
+        <div className="chips">
+          {(
+            [
+              ["auto", "Visa förslag"],
+              ["ask", "Fråga mig ibland"],
+              ["off", "Av"],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} className="chip" aria-pressed={profile.progression === k} onClick={() => set("progression", k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <p className="small muted" style={{ margin: 0 }}>Gick alla set lätt förra gången föreslår appen mer vikt eller ett set till.</p>
+      </div>
+      </>
+      )}
+      {profile.role === "spelare" && (<>
       <h3>Mina lag</h3>
       <div className="glass card">
         <b>F15 Testlaget</b>
         <p className="small muted" style={{ margin: "4px 0 10px" }}>Du delar: antal pass per vecka och fokus. Mående och anteckningar delas aldrig.</p>
         <button className="btn glass sm" onClick={onCoach}>Se vad tränaren ser</button>
       </div>
+      </>)}
       <h3>Dina data</h3>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
         <button className="btn glass">Ladda ner</button>
@@ -1153,7 +1466,7 @@ function ProfileView({ profile, setProfile, onCoach }: { profile: Profile; setPr
 }
 
 // ------------------------------------------------------------------ Tränare
-function Coach({ profile, done, children }: { profile: Profile; done: number; children?: ReactNode }) {
+function Coach({ profile, done, team, children }: { profile: Profile; done: number; team: string; children?: ReactNode }) {
   const rows = [
     { name: profile.name, sessions: 3 + done, focus: [profile.main, ...profile.complements] as FocusKey[] },
     { name: "Vera", sessions: 2, focus: ["underkropp", "rorlighet"] as FocusKey[] },
@@ -1161,7 +1474,7 @@ function Coach({ profile, done, children }: { profile: Profile; done: number; ch
   ];
   return (
     <>
-      <h2 className="page">F15 Testlaget</h2>
+      <h2 className="page">{team || "Laget"}</h2>
       <p className="notice">Så här ser tränaren gruppen. Bara det spelaren valt att dela syns.</p>
       <div className="list" style={{ marginTop: 12 }}>
         {rows.map((r) => (

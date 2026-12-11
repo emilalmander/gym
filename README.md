@@ -29,7 +29,7 @@ för den som spelade lite. Se [docs/PLAN.md](docs/PLAN.md).
   Inga popup-fönster under passet. Avsluta med ansträngning 1–10 och en anteckning (frivilligt).
 - **Utveckling:** pass per vecka, tyngsta set per övning som kurva, pass per MD-dag och historik.
 - **Mina pass:** bygg egna pass med övningar från banken, spara dem i kategorier (Styrka MD+1,
-  Power MD+2, Explosivt MD-2, Priming MD-1, Bål, Skadeförebyggande, Rörlighet, Eget) och starta
+  Power MD+2, Explosivt MD-2, Toppning MD-1, Bål, Skadeförebyggande, Rörlighet, Eget) och starta
   dem. Före start kan man ändra set, reps, reps kvar, byta, flytta eller ta bort övningar –
   för just det passet eller sparat.
 - **Pass från tränaren:** tränaren gör pass och delar dem med hela laget eller enskilda spelare.

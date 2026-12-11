@@ -9,6 +9,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  canDo,
+  type Level,
   CATEGORY_LABEL,
   CATEGORY_ORDER,
   EQUIPMENT_LABEL,
@@ -235,6 +237,7 @@ function App() {
   const [sheet, setSheet] = useState<{ title?: string; body: ReactNode } | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [pendingStart, setPendingStart] = useState(false);
+  const [goal, setGoal] = useState(3);
   const [mine, setMine] = useState<DemoTemplate[]>(SEED_MINE);
   const [coachT, setCoachT] = useState(SEED_COACH);
   const shared = coachT
@@ -259,6 +262,13 @@ function App() {
     () => weeks.find((d) => d.date === selected) ?? planDays(selected, 1, matches, fieldUsed, { restAfterMatch, blocked, overrides })[0],
     [weeks, selected, matches, fieldUsed, restAfterMatch, blocked, overrides],
   );
+  const histDays = useMemo(() => planDays(addDays(MON, -77), 84, matches, fieldUsed, { restAfterMatch }), [matches, fieldUsed, restAfterMatch]);
+  const heat = useMemo(
+    () => histDays.map((d) => ({ ...d, done: (!fresh && d.date < TODAY && d.session && hash01(d.date) < 0.82) || done.some((x) => x.date === d.date) })),
+    [histDays, fresh, done],
+  );
+  const sessions = useMemo(() => [...heat.filter((d) => d.done && d.date < TODAY).map((d) => ({ date: d.date, label: d.label, type: d.type })), ...done], [heat, done]);
+  const stats = weekStats(sessions);
   const onCal = screen === "kalender";
   const cal = useMemo(() => (onCal ? planDays(CAL_FROM, CAL_DAYS, matches, fieldUsed, { restAfterMatch, blocked, overrides }) : []), [onCal, matches, fieldUsed, restAfterMatch, blocked, overrides]);
   const calAuto = useMemo(() => (onCal ? planDays(CAL_FROM, CAL_DAYS, matches, fieldUsed, { restAfterMatch, blocked }) : []), [onCal, matches, fieldUsed, restAfterMatch, blocked]);
@@ -401,6 +411,26 @@ function App() {
     const its: Prescription[] = t.items.map((i) => ({ ...i, source: "bas" }));
     begin({ date: TODAY, label: todayDay.session && todayDay.label ? todayDay.label : "Extra", type: t.type, items: its, sets: its.map((p) => Array.from({ length: p.sets }, () => ({ kg: "", reps: "", rir: null, done: false }))) });
   }
+  /** Snabbstart från Bibliotek: ett nytt pass av en viss typ. */
+  function startType(type: DayType) {
+    const sug = suggestSession({
+      type,
+      experience: profile.experience,
+      equipment: profile.equipment,
+      mainFocus: profile.main,
+      complements: profile.complements,
+      position: profile.position,
+      avoidHeavyLowerBody: false,
+      wellness: w,
+      completedWorkouts: 12 + done.length,
+      extraBlocks: [],
+      field: null,
+      compressed: false,
+    });
+    const its = varySession(sug.items, { seed: String(Math.random()), amount: 0.6, equipment: profile.equipment, maxLevel: level, keepSources: PREVENTION_BLOCKS.map((b) => b.key) });
+    begin({ date: TODAY, label: QUICK_MD[type] ?? "Extra", type, items: its, sets: its.map((p) => Array.from({ length: p.sets }, () => ({ kg: "", reps: "", rir: null, done: false }))) });
+  }
+
   function finish() {
     if (!workout) return;
     const flat = workout.sets.flat();
@@ -534,7 +564,12 @@ function App() {
       title: e.name,
       body: (
         <>
-          <span className="tag">{CATEGORY_LABEL[e.category]}</span>
+          <div className="chips">
+            <span className="tag" style={{ background: CAT_COLOR[e.category], color: "#140306" }}>{CATEGORY_LABEL[e.category]}</span>
+            <span className="tag">{EQUIPMENT_LABEL[e.needs]}</span>
+            <span className="tag">Nivå {e.level}</span>
+            {e.perSide && <span className="tag">Per sida</span>}
+          </div>
           <p>{e.instruction}</p>
           <p className="small" style={{ fontWeight: 700, marginBottom: 4 }}>Vanliga fel</p>
           <ul className="muted small" style={{ marginTop: 0 }}>
@@ -549,6 +584,16 @@ function App() {
             </>
           )}
           <VideoLink url={e.video} />
+          {alternativesFor(slug, "gym", 3).length > 0 && (
+            <>
+              <p className="small" style={{ fontWeight: 700, margin: "14px 0 6px" }}>Liknande övningar</p>
+              <div className="chips">
+                {alternativesFor(slug, "gym", 3).slice(0, 6).map((a) => (
+                  <button key={a.slug} className="chip" onClick={() => showExercise(a.slug)}>{a.name}</button>
+                ))}
+              </div>
+            </>
+          )}
           {isCoach && (
             <button className="btn glass" style={{ width: "100%", marginTop: 8 }} onClick={() => editExercise(slug)}>
               Ändra övningen
@@ -788,15 +833,19 @@ function App() {
           />
         )}
         {screen === "klar" && summary && <Done s={summary} week={done.length} onProgress={() => go("utveckling")} onHome={() => { setSummary(null); go("idag"); }} />}
-        {screen === "utveckling" && <Progress done={done} fresh={fresh} onStart={() => go("idag")} />}
+        {screen === "utveckling" && <Progress sessions={sessions} heat={heat} goal={goal} fresh={fresh} onStart={() => go("idag")} onGoal={() => go("profil")} />}
         {screen === "bibliotek" && (
           <Library
             admin={isCoach}
             equipment={profile.equipment}
+            maxLevel={level}
             onInfo={showExercise}
             onNew={() => editExercise()}
-            templates={
+            onQuick={startType}
+            hasWorkout={Boolean(workout)}
+            renderTemplates={(top) => (
               <MyTemplates
+                top={top}
                 mine={mine}
                 setMine={setMine}
                 shared={shared}
@@ -806,7 +855,7 @@ function App() {
                 onStart={startTemplate}
                 onContinue={() => go("pass")}
               />
-            }
+            )}
           />
         )}
         {screen === "profil" && (
@@ -823,6 +872,9 @@ function App() {
                 body: <Coach profile={profile} done={done.length} team={team.name} />,
               })
             }
+            stats={stats}
+            goal={goal}
+            setGoal={setGoal}
             onRole={() => {
               setProfile({ ...profile, role: "tranare" });
               setScreen("laget");
@@ -1836,82 +1888,208 @@ function lastSets(p: Prescription): { weight: number | null; reps: number | null
 }
 
 // ------------------------------------------------------------------ Utveckling
-const HISTORY = {
-  squat: [52.5, 55, 55, 57.5, 60, 60, 62.5, 65],
-  perWeek: [2, 3, 2, 3, 1, 3, 2, 3],
-  perMd: { "MD+1": 8, "MD+2": 7, "MD-2": 7, "MD-1": 6, Extra: 2, UTV: 3 } as Record<string, number>,
+type DoneEntry = { date: string; label: string; type: DayType };
+function weekStats(sessions: DoneEntry[]) {
+  const thisWeek = sessions.filter((s) => s.date >= MON).length;
+  const weeksBack = (n: number) => sessions.filter((s) => s.date >= addDays(MON, -7 * n) && s.date < addDays(MON, -7 * (n - 1))).length;
+  let streak = thisWeek > 0 ? 1 : 0;
+  for (let n = 1; n < 60 && weeksBack(n) > 0; n++) streak++;
+  return { thisWeek, streak, total: sessions.length };
+}
+const LIFTS: { key: string; name: string; unit: string; start: number; end: number; step: number; note: string }[] = [
+  { key: "knaboj", name: "Knäböj", unit: "kg", start: 40, end: 65, step: 2.5, note: "Bästa set, 5 reps med 2 kvar" },
+  { key: "mark", name: "Marklyft", unit: "kg", start: 55, end: 85, step: 2.5, note: "Bästa set, 5 reps med 2 kvar" },
+  { key: "press", name: "Hantelpress", unit: "kg", start: 12, end: 20, step: 1, note: "Per hand, 8 reps" },
+  { key: "hopp", name: "Hopp upp på låda", unit: "cm", start: 55, end: 72, step: 1, note: "Högsta låda med bra landning" },
+];
+const hash01 = (s: string) => {
+  let h = 2166136261;
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h % 1000) / 1000;
 };
+/** 52 veckors exempelkurva som går uppåt med små dippar. */
+function liftSeries(l: (typeof LIFTS)[number]): number[] {
+  return Array.from({ length: 52 }, (_, i) => {
+    const t = i / 51;
+    const raw = l.start + (l.end - l.start) * Math.pow(t, 0.9) - (i < 51 && hash01(l.key + i) < 0.18 ? l.step : 0);
+    return Math.max(l.start, Math.round(raw / l.step) * l.step);
+  });
+}
 
-function Progress({ done, fresh, onStart }: { done: { label: string; type: DayType }[]; fresh: boolean; onStart: () => void }) {
-  const [view, setView] = useState<"styrka" | "pass">("styrka");
-  if (fresh && done.length === 0) {
+function LiftChart({ values, unit, weeks }: { values: number[]; unit: string; weeks: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 320;
+  const H = 170;
+  const lo = Math.floor(Math.min(...values) * 0.95);
+  const hi = Math.ceil(Math.max(...values) * 1.03);
+  const x = (i: number) => 8 + (i * (W - 16)) / Math.max(1, values.length - 1);
+  const y = (v: number) => H - 22 - ((v - lo) / Math.max(1, hi - lo)) * (H - 40);
+  const line = values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  const sel = hover ?? values.length - 1;
+  const ticks = [lo, Math.round((lo + hi) / 2), hi];
+  const fmt = (v: number) => String(v).replace(".", ",");
+  return (
+    <div className="chart">
+      <div className="chartval">
+        <b>{fmt(values[sel])} {unit}</b>
+        <span className="small muted">{sel === values.length - 1 ? "Senaste" : `För ${values.length - 1 - sel} v sedan`}</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={`Kurva över ${weeks} veckor, från ${fmt(values[0])} till ${fmt(values.at(-1)!)} ${unit}`}
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const i = Math.round((((e.clientX - r.left) / r.width) * W - 8) / ((W - 16) / Math.max(1, values.length - 1)));
+          setHover(Math.max(0, Math.min(values.length - 1, i)));
+        }}
+        onPointerLeave={() => setHover(null)}
+      >
+        <defs>
+          <linearGradient id="fillg" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#ff3346" stopOpacity=".35" />
+            <stop offset="1" stopColor="#ff3346" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1="0" x2={W} y1={y(t)} y2={y(t)} stroke="rgb(255 255 255/.08)" />
+            <text x={W - 2} y={y(t) - 4} textAnchor="end" fontSize="10" fill="rgb(255 255 255/.45)">{t}</text>
+          </g>
+        ))}
+        <polygon points={`${x(0)},${H - 22} ${line} ${x(values.length - 1)},${H - 22}`} fill="url(#fillg)" />
+        <polyline points={line} fill="none" stroke="#ff3346" strokeWidth="2.5" strokeLinejoin="round" />
+        <line x1={x(sel)} x2={x(sel)} y1="8" y2={H - 22} stroke="rgb(255 255 255/.25)" strokeDasharray="3 3" />
+        <circle cx={x(sel)} cy={y(values[sel])} r="5" fill="#fff" stroke="#ff3346" strokeWidth="3" />
+        <text x="8" y={H - 6} fontSize="10" fill="rgb(255 255 255/.45)">{weeks === 52 ? "För ett år sedan" : `${weeks} v sedan`}</text>
+        <text x={W - 8} y={H - 6} textAnchor="end" fontSize="10" fill="rgb(255 255 255/.45)">Nu</text>
+      </svg>
+    </div>
+  );
+}
+
+function Progress(props: { sessions: DoneEntry[]; heat: (MdDay & { done: boolean })[]; goal: number; fresh: boolean; onStart: () => void; onGoal: () => void }) {
+  const [lift, setLift] = useState(LIFTS[0].key);
+  const [period, setPeriod] = useState<8 | 26 | 52>(8);
+  const { sessions, fresh } = props;
+  if (fresh && sessions.length === 0) {
     return (
       <Empty
         icon={I.chart}
         title="Din utveckling börjar här"
-        text="Efter ditt första pass ser du kurvor för styrka, hur ofta du tränar och vilka MD-pass du kör."
-        action={<button className="btn red" onClick={onStart}>Till dagens pass</button>}
+        text="Efter ditt första pass ser du veckomålet, kurvor för styrka, dina rekord och vilka MD-pass du kör."
+        action={<button className="btn red" onClick={props.onStart}>Till dagens pass</button>}
       />
     );
   }
-  const perMd: Record<string, number> = fresh ? {} : { ...HISTORY.perMd };
-  for (const d of done) perMd[d.label] = (perMd[d.label] ?? 0) + 1;
+  const { thisWeek, streak } = weekStats(sessions);
+  const pct = Math.min(1, thisWeek / Math.max(1, props.goal));
+  const l = LIFTS.find((x) => x.key === lift)!;
+  const series = liftSeries(l).slice(-period);
+  const gain = series.at(-1)! - series[0];
+  const perMd: Record<string, number> = {};
+  for (const s of sessions) if (s.label) perMd[s.label] = (perMd[s.label] ?? 0) + 1;
   const mdRows = Object.entries(perMd).sort((a, b) => mdSortKey(a[0]) - mdSortKey(b[0]));
   const maxMd = Math.max(1, ...mdRows.map((r) => r[1]));
-  const perWeek = fresh ? [done.length] : [...HISTORY.perWeek.slice(0, -1), HISTORY.perWeek.at(-1)! + done.length];
-  const s = HISTORY.squat;
-  const lo = Math.min(...s) - 5;
-  const hi = Math.max(...s) + 5;
-  const pts = s.map((v, i) => [10 + (i * 300) / (s.length - 1), 150 - ((v - lo) / (hi - lo)) * 130]);
-  const streak = fresh ? (done.length ? 1 : 0) : 8;
+  const recent = [...sessions].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const heatWeeks = Array.from({ length: props.heat.length / 7 }, (_, w) => props.heat.slice(w * 7, w * 7 + 7));
+  const r = 30;
+  const c = 2 * Math.PI * r;
+
   return (
     <>
+      <section className="glass goal">
+        <svg viewBox="0 0 76 76" width="84" height="84" aria-hidden>
+          <circle cx="38" cy="38" r={r} fill="none" stroke="rgb(255 255 255/.1)" strokeWidth="8" />
+          <circle cx="38" cy="38" r={r} fill="none" stroke={pct >= 1 ? "#9ff0c4" : "#ff3346"} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct)} transform="rotate(-90 38 38)" />
+          <text x="38" y="44" textAnchor="middle" fontSize="18" fontWeight="800" fill="#fff">{thisWeek}/{props.goal}</text>
+        </svg>
+        <div className="grow">
+          <span className="eyebrow">Veckans mål</span>
+          <b className="goalt">{pct >= 1 ? "Målet nått!" : `${props.goal - thisWeek} pass kvar`}</b>
+          <span className="small muted">{streak > 1 ? `${streak} veckor i rad med träning` : "Kör ett pass i veckan för att starta en svit"}</span>
+          <button className="more" style={{ padding: "4px 0 0" }} onClick={props.onGoal}>Ändra mål</button>
+        </div>
+      </section>
+
       <div className="kpis">
-        <div className="glass"><b>{perWeek.at(-1)}</b><span>pass i veckan</span></div>
+        <div className="glass"><b>{sessions.length}</b><span>pass totalt</span></div>
         <div className="glass"><b>{streak}</b><span>veckor i rad</span></div>
-        <div className="glass"><b>{fresh ? "–" : `+${String(s.at(-1)! - s[0]).replace(".", ",")}`}</b><span>kg knäböj</span></div>
+        <div className="glass"><b className="up">{fresh ? "–" : `+${String(liftSeries(LIFTS[0]).at(-1)! - liftSeries(LIFTS[0])[0]).replace(".", ",")}`}</b><span>kg knäböj, 1 år</span></div>
       </div>
-      <div className="seg" style={{ margin: "14px 0 12px" }}>
-        <button aria-pressed={view === "styrka"} onClick={() => setView("styrka")}>Styrka</button>
-        <button aria-pressed={view === "pass"} onClick={() => setView("pass")}>Pass</button>
-      </div>
-      {view === "styrka" ? (
-        fresh ? (
-          <Empty icon={I.chart} title="Ingen kurva än" text="Logga vikt i ett styrkepass så ritas kurvan här." />
-        ) : (
-          <section className="glass card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <b>Knäböj med skivstång</b>
-              <span className="small muted">bästa set / vecka</span>
-            </div>
-            <p style={{ font: "800 40px/1 'Barlow Condensed'", margin: "8px 0 0" }}>
-              {s.at(-1)} kg <span className="small" style={{ color: "#9ff0c4", fontFamily: "Inter" }}>+{String(s.at(-1)! - s[0]).replace(".", ",")} kg på 8 veckor</span>
-            </p>
-            <div className="fig" style={{ height: 150 }}>
-              <svg viewBox="0 0 320 160" preserveAspectRatio="none" aria-label="Graf över bästa set">
-                <polyline points={pts.map((p) => p.join(",")).join(" ")} fill="none" stroke="#ff3346" strokeWidth="3" vectorEffect="non-scaling-stroke" />
-                {pts.map(([x, y], i) => (
-                  <circle key={i} cx={x} cy={y} r="4" fill="#ff3346" />
-                ))}
-              </svg>
-            </div>
-            <p className="small faint" style={{ margin: 0 }}>5 reps, 2 reps kvar</p>
-          </section>
-        )
+
+      <div className="sechead"><h3 style={{ margin: 0 }}>Styrka och hopp</h3></div>
+      {fresh ? (
+        <Empty icon={I.chart} title="Ingen kurva än" text="Logga vikt i ett styrkepass så ritas kurvan här." />
       ) : (
-        <>
-          <section className="glass card bars">
-            <b className="small" style={{ marginBottom: 4 }}>Pass per vecka</b>
-            {perWeek.map((n, i) => (
-              <div className="bar" key={i}>
-                <span className="faint">{i === perWeek.length - 1 ? "Nu" : `v −${perWeek.length - 1 - i}`}</span>
-                <span><i style={{ width: `${(n / 4) * 100}%` }} /></span>
-                <span>{n}</span>
-              </div>
+        <section className="glass card">
+          <div className="chips scroll" style={{ margin: "0 -16px 12px", padding: "0 16px" }}>
+            {LIFTS.map((x) => (
+              <button key={x.key} className="chip" aria-pressed={lift === x.key} onClick={() => setLift(x.key)}>{x.name}</button>
             ))}
-          </section>
-          <section className="glass card bars" style={{ marginTop: 10 }}>
-            <b className="small" style={{ marginBottom: 4 }}>Pass per MD-dag</b>
+          </div>
+          <LiftChart values={series} unit={l.unit} weeks={period} />
+          <div className="chartfoot">
+            <span className="small" style={{ color: gain > 0 ? "#9ff0c4" : "var(--muted)", fontWeight: 700 }}>
+              {gain > 0 ? "+" : ""}{String(gain).replace(".", ",")} {l.unit} på {period === 52 ? "ett år" : `${period} veckor`}
+            </span>
+            <div className="seg mini">
+              {([8, 26, 52] as const).map((p) => (
+                <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p === 8 ? "8 v" : p === 26 ? "6 mån" : "1 år"}</button>
+              ))}
+            </div>
+          </div>
+          <p className="small faint" style={{ margin: "8px 0 0" }}>{l.note}. Dra fingret över kurvan för att se varje vecka.</p>
+        </section>
+      )}
+
+      {!fresh && (
+        <>
+          <div className="sechead"><h3 style={{ margin: 0 }}>Personliga rekord</h3></div>
+          <div className="prs">
+            {LIFTS.map((x) => {
+              const s = liftSeries(x);
+              const best = Math.max(...s);
+              const isNew = s.at(-1) === best && s.at(-2)! < best;
+              return (
+                <div key={x.key} className="glass pr">
+                  <span className="small muted">{x.name}</span>
+                  <b>{String(best).replace(".", ",")} <small>{x.unit}</small></b>
+                  {isNew ? <span className="tag focus">Nytt rekord</span> : <span className="small faint">{s.length - 1 - s.lastIndexOf(best)} v sedan</span>}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <div className="sechead">
+        <h3 style={{ margin: 0 }}>Senaste 12 veckorna</h3>
+        <span className="small muted">{props.heat.filter((d) => d.done).length} pass</span>
+      </div>
+      <section className="glass card heat" aria-label="Träningskarta, en ruta per dag">
+        <div className="heatgrid">
+          {WD.map((w, i) => (
+            <span key={w} className="hwd" style={{ gridRow: i + 1 }}>{i % 2 === 0 ? w.slice(0, 1) : ""}</span>
+          ))}
+          {heatWeeks.map((wk, wi) =>
+            wk.map((d, di) => (
+              <i
+                key={d.date}
+                title={`${d.date}${d.done ? ` · ${d.label}` : ""}`}
+                className={d.date > TODAY ? "fut" : d.date === TODAY ? "today" : undefined}
+                style={{ gridColumn: wi + 2, gridRow: di + 1, ...(d.done ? { background: TYPE_COLOR[d.type] } : d.type === "match" ? { boxShadow: "inset 0 0 0 1.5px #ff3346" } : {}) }}
+              />
+            )),
+          )}
+        </div>
+        <p className="small faint" style={{ margin: "10px 0 0" }}>Fylld ruta = pass du körde, i MD-färgen. Röd ring = match.</p>
+      </section>
+
+      {mdRows.length > 0 && (
+        <>
+          <div className="sechead"><h3 style={{ margin: 0 }}>Pass per MD-dag</h3></div>
+          <section className="glass card bars">
             {mdRows.map(([label, n]) => (
               <div className="bar" key={label}>
                 <span className="faint">{label}</span>
@@ -1922,78 +2100,172 @@ function Progress({ done, fresh, onStart }: { done: { label: string; type: DayTy
           </section>
         </>
       )}
+
+      <div className="sechead"><h3 style={{ margin: 0 }}>Senaste passen</h3></div>
+      <div className="list">
+        {recent.map((s, i) => (
+          <div key={s.date + i} className="glass row">
+            <span className="md" style={{ ["--c" as string]: TYPE_COLOR[s.type] }}>{s.label || "–"}</span>
+            <span className="grow">
+              <b>{DAY_TYPES[s.type].name}</b>
+              <span className="small muted">{s.date === TODAY ? "Idag" : formatDate(s.date, { weekday: "long", day: "numeric", month: "short" })}</span>
+            </span>
+            <span className="small faint">{DAY_TYPES[s.type].minutes?.replace("ca ", "")}</span>
+          </div>
+        ))}
+      </div>
     </>
   );
 }
 
 // ------------------------------------------------------------------ Bibliotek
-function Library({ admin, equipment, onInfo, onNew, templates }: { admin: boolean; equipment: Equipment; onInfo: (slug: string) => void; onNew: () => void; templates: ReactNode }) {
-  const [view, setView] = useState<"pass" | "ovningar">(admin ? "ovningar" : "pass");
+const CAT_COLOR: Record<string, string> = {
+  underkropp: "#ff5a5f",
+  overkropp: "#ff8a3d",
+  bal: "#ffc247",
+  explosivt: "#fff07a",
+  rorlighet: "#9ff0c4",
+  kondition: "#5cc8ff",
+  skadeforebyggande: "#c9a7ff",
+};
+const QUICK_TYPES: DayType[] = ["heavy", "power", "explosive", "priming"];
+const QUICK_MD: Partial<Record<DayType, string>> = { heavy: "MD+1", power: "MD+2", explosive: "MD-2", priming: "MD-1" };
+
+function Library(props: {
+  admin: boolean;
+  equipment: Equipment;
+  maxLevel: Level;
+  onInfo: (slug: string) => void;
+  onNew: () => void;
+  onQuick: (t: DayType) => void;
+  hasWorkout: boolean;
+  renderTemplates: (top: ReactNode) => ReactNode;
+}) {
+  const [view, setView] = useState<"pass" | "ovningar">(props.admin ? "ovningar" : "pass");
+  const quick = (
+    <>
+      <div className="sechead" style={{ marginTop: 0 }}>
+        <h3 style={{ margin: 0 }}>Snabbstart</h3>
+        <span className="small muted">Ett nytt pass direkt</span>
+      </div>
+      <div className="quick">
+        {QUICK_TYPES.map((t) => (
+          <button key={t} className="glass qcard" style={{ ["--accent" as string]: TYPE_COLOR[t] }} disabled={props.hasWorkout} onClick={() => props.onQuick(t)}>
+            <span className="md" style={{ ["--c" as string]: TYPE_COLOR[t] }}>{QUICK_MD[t]}</span>
+            <b>{DAY_TYPES[t].name}</b>
+            <span className="small muted">{DAY_TYPES[t].minutes}</span>
+          </button>
+        ))}
+      </div>
+      {props.hasWorkout && <p className="small faint" style={{ margin: "6px 0 0" }}>Avsluta passet som pågår för att starta ett nytt.</p>}
+      <div className="sechead"><h3 style={{ margin: 0 }}>Sparade pass</h3></div>
+    </>
+  );
   return (
     <>
-      {!admin && (
+      {!props.admin && (
         <div className="toptabs" role="tablist">
-          <button aria-pressed={view === "pass"} onClick={() => setView("pass")}>Mina pass</button>
+          <button aria-pressed={view === "pass"} onClick={() => setView("pass")}>Pass</button>
           <button aria-pressed={view === "ovningar"} onClick={() => setView("ovningar")}>Övningar</button>
         </div>
       )}
-      {view === "pass" ? templates : <Bank equipment={equipment} onInfo={onInfo} admin={admin} onNew={onNew} />}
+      {view === "pass" ? props.renderTemplates(quick) : <Bank equipment={props.equipment} maxLevel={props.maxLevel} onInfo={props.onInfo} admin={props.admin} onNew={props.onNew} />}
     </>
   );
 }
 
-function Bank({ equipment, onInfo, admin, onNew }: { equipment: Equipment; onInfo: (slug: string) => void; admin: boolean; onNew: () => void }) {
+function Bank({ equipment, maxLevel, onInfo, admin, onNew }: { equipment: Equipment; maxLevel: Level; onInfo: (slug: string) => void; admin: boolean; onNew: () => void }) {
   const [cat, setCat] = useState<string>("alla");
   const [q, setQ] = useState("");
-  const list = EXERCISES.filter((e) => (cat === "alla" || e.category === cat) && e.name.toLowerCase().includes(q.toLowerCase()));
+  const [mineOnly, setMineOnly] = useState(!admin);
+  const list = EXERCISES.filter(
+    (e) => (cat === "alla" || e.category === cat) && e.name.toLowerCase().includes(q.trim().toLowerCase()) && (!mineOnly || canDo(e, equipment, maxLevel)),
+  );
+  const groups = cat === "alla" && !q.trim() ? CATEGORY_ORDER.map((c) => [c, list.filter((e) => e.category === c)] as const).filter(([, l]) => l.length) : [[cat, list] as const];
   return (
     <>
       <div className="stickysearch">
-        <input className="input" type="search" placeholder={`Sök bland ${EXERCISES.length} övningar`} value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="search">
+          <Icon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" size={18} />
+          <input type="search" placeholder={`Sök bland ${EXERCISES.length} övningar`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Sök övning" />
+        </div>
         <div className="chips scroll" style={{ marginTop: 10 }}>
           {["alla", ...CATEGORY_ORDER, "block"].map((c) => (
             <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
-              {c === "alla" ? "Alla" : c === "block" ? "Skadeförebyggande block" : CATEGORY_LABEL[c as keyof typeof CATEGORY_LABEL]}
+              {c !== "alla" && c !== "block" && <i className="cdot" style={{ background: CAT_COLOR[c] }} />}
+              {c === "alla" ? "Alla" : c === "block" ? "Färdiga block" : CATEGORY_LABEL[c as keyof typeof CATEGORY_LABEL]}
             </button>
           ))}
         </div>
       </div>
+      {cat !== "block" && (
+        <label className="toggle">
+          <span className="grow">
+            <b>Bara det jag kan köra</b>
+            <span className="small muted">{EQUIPMENT_LABEL[equipment]}, din nivå</span>
+          </span>
+          <input type="checkbox" role="switch" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} />
+        </label>
+      )}
       {admin && <p className="small muted">Som tränare ändrar du namn, beskrivning, taggar och filmlänk. Tryck på en övning.</p>}
       {cat === "block" ? (
         <div className="list">
+          <p className="small muted" style={{ margin: 0 }}>Skadeförebyggande block som du kan lägga till i ett pass.</p>
           {PREVENTION_BLOCKS.map((b) => (
-            <details key={b.key} className="glass card">
-              <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-                {b.name} <span className="small muted">· {b.aim}</span>
+            <details key={b.key} className="glass card block">
+              <summary>
+                <span className="grow">
+                  <b>{b.name}</b>
+                  <span className="small muted">{b.aim}</span>
+                </span>
+                <span className="small faint">{b.items.length} övn.</span>
               </summary>
               <p className="small muted">{b.dose}</p>
-              <ul className="small">
+              <div className="list">
                 {b.items.map((i) => (
-                  <li key={i.slug}>{getExercise(i.slug)?.name} – {i.sets} × {i.reps}</li>
+                  <button key={i.slug} className="row tap glass" onClick={() => onInfo(i.slug)}>
+                    <span className="grow"><b>{getExercise(i.slug)?.name}</b><span className="small muted">{i.sets} × {i.reps}</span></span>
+                    <Icon d={I.chev} size={16} />
+                  </button>
                 ))}
-              </ul>
+              </div>
               <p className="small faint">Källor: {b.sources.map((s) => s.split(".")[0] + " m.fl.").join(" · ")}</p>
             </details>
           ))}
         </div>
       ) : list.length === 0 ? (
-        <Empty icon={I.list} title={`Ingen övning heter "${q}"`} text="Prova ett kortare ord, eller välj Alla." action={<button className="btn glass" onClick={() => { setQ(""); setCat("alla"); }}>Rensa sökningen</button>} />
+        <Empty
+          icon={I.list}
+          title={q ? `Ingen övning heter "${q}"` : "Inga övningar här"}
+          text={mineOnly ? "Prova att visa alla övningar, inte bara de du kan köra." : "Prova ett kortare ord, eller välj Alla."}
+          action={<button className="btn glass" onClick={() => { setQ(""); setCat("alla"); setMineOnly(false); }}>Visa alla</button>}
+        />
       ) : (
-        <div className="list">
-          <p className="small faint" style={{ margin: "0 0 2px" }}>{list.length} övningar</p>
-          {list.map((e) => (
-            <button key={e.slug} className="glass row tap" onClick={() => onInfo(e.slug)}>
-              <span className="grow">
-                <b>{e.name}</b>
-                <span className="small muted">{CATEGORY_LABEL[e.category]} · {EQUIPMENT_LABEL[e.needs]}</span>
-              </span>
-              {e.video && <span className="tag block">▶ Film</span>}
-              {e.slug.startsWith("egen-") && <span className="tag focus">Egen</span>}
-              {e.needs === "gym" && equipment !== "gym" && <span className="tag">Gym</span>}
-              <Icon d={I.chev} size={18} />
-            </button>
-          ))}
-        </div>
+        groups.map(([c, l]) => (
+          <div key={c}>
+            {groups.length > 1 && (
+              <p className="grouplabel bank">
+                <i className="cdot" style={{ background: CAT_COLOR[c] }} />
+                {CATEGORY_LABEL[c as keyof typeof CATEGORY_LABEL]} <span>{l.length}</span>
+              </p>
+            )}
+            <div className="group glass">
+              {l.map((e) => (
+                <button key={e.slug} className="setting" onClick={() => onInfo(e.slug)}>
+                  <span className="exico" style={{ ["--c" as string]: CAT_COLOR[e.category] }}>{e.name.slice(0, 1)}</span>
+                  <span className="grow">
+                    <b>{e.name}</b>
+                    <span className="small muted clamp1">{EQUIPMENT_LABEL[e.needs]}{e.loadable ? " · med vikt" : ""}</span>
+                  </span>
+                  {e.video && <span className="tag block">▶</span>}
+                  {e.slug.startsWith("egen-") && <span className="tag focus">Egen</span>}
+                  {!canDo(e, equipment, maxLevel) && <span className="tag">{e.needs === "gym" && equipment !== "gym" ? "Gym" : "Svårare"}</span>}
+                  <Icon d={I.chev} size={16} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))
       )}
       {admin && (
         <Dock>
@@ -2004,7 +2276,7 @@ function Bank({ equipment, onInfo, admin, onNew }: { equipment: Equipment; onInf
   );
 }
 
-// ------------------------------------------------------------------ Profil: grupper som öppnas i ark
+// ------------------------------------------------------------------ Profil
 function ProfileView(props: {
   profile: Profile;
   setProfile: (p: Profile) => void;
@@ -2015,8 +2287,12 @@ function ProfileView(props: {
   onCoachView: () => void;
   onRole: () => void;
   say: (t: string) => void;
+  stats: { total: number; streak: number; thisWeek: number };
+  goal: number;
+  setGoal: (n: number) => void;
 }) {
   const { profile, setProfile } = props;
+  const [notify, setNotify] = useState({ days: true, coach: true });
   const pos = POSITIONS.find((p) => p.code === profile.position)?.name ?? profile.position;
   const exp = EXPERIENCE.find((x) => x.key === profile.experience)?.name;
   const rest = profile.restAfterMatch === "team" ? `Som laget (${REST_AFTER_MATCH[props.team.restAfterMatch].name.toLowerCase()})` : REST_AFTER_MATCH[profile.restAfterMatch].name;
@@ -2035,49 +2311,115 @@ function ProfileView(props: {
         }}
       />,
     );
+  const P = {
+    id: "M20 21v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    gym: I.bolt,
+    target: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01",
+    rest: "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z",
+    shuffle: "M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5",
+    up: "M12 19V5m-6 6 6-6 6 6",
+    bell: "M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
+    down: "M12 3v12m-5-5 5 5 5-5M5 21h14",
+    swapr: I.team,
+    trash: "M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14",
+    out: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+  };
   return (
     <>
-      <div className="me">
-        <span className="avatar big">{profile.name.slice(0, 1).toUpperCase() || "?"}</span>
-        <div>
-          <h1 style={{ margin: 0 }}>{profile.name || "Namnlös"}</h1>
-          <p className="small muted" style={{ margin: 0 }}>{pos} · {props.team.name}</p>
+      <section className="glass profcard">
+        <span className="avatar xl">{profile.name.slice(0, 1).toUpperCase() || "?"}</span>
+        <div className="grow">
+          <h1>{profile.name || "Namnlös"}</h1>
+          <p className="small muted" style={{ margin: "2px 0 0" }}>{pos} · {props.team.name}</p>
         </div>
+        <button className="btn glass sm" style={{ alignSelf: "flex-start" }} onClick={() => edit("Om dig", "om")}>Ändra</button>
+        <div className="chips">
+          <span className="tag focus">{FOCUS[profile.main].name}</span>
+          {profile.complements.map((c) => <span key={c} className="tag">{FOCUS[c].name}</span>)}
+        </div>
+      </section>
+
+      <div className="kpis">
+        <div className="glass"><b>{props.stats.total}</b><span>pass totalt</span></div>
+        <div className="glass"><b>{props.stats.streak}</b><span>veckor i rad</span></div>
+        <div className="glass"><b>{props.stats.thisWeek}/{props.goal}</b><span>den här veckan</span></div>
       </div>
+
+      <section className="glass stepper">
+        <span className="setico" style={{ ["--c" as string]: "#ff3346" }}><Icon d={P.target} size={18} /></span>
+        <span className="grow">
+          <b>Veckomål</b>
+          <span className="small muted">Laget tränar {props.team.sessions} gånger i veckan</span>
+        </span>
+        <button className="iconbtn round" aria-label="Färre pass" disabled={props.goal <= 1} onClick={() => props.setGoal(props.goal - 1)}>−</button>
+        <b className="stepval" aria-live="polite">{props.goal}</b>
+        <button className="iconbtn round" aria-label="Fler pass" disabled={props.goal >= 6} onClick={() => props.setGoal(props.goal + 1)}>+</button>
+      </section>
 
       <p className="grouplabel">Om dig</p>
       <div className="group glass">
-        <SettingRow label="Namn, position och vana" value={`${profile.name} · ${pos} · ${exp}`} onClick={() => edit("Om dig", "om")} />
-        <SettingRow label="Utrustning" value={EQUIPMENT_LABEL[profile.equipment]} onClick={() => edit("Om dig", "om")} />
-        <SettingRow label="Fokus" value={[FOCUS[profile.main].name, ...profile.complements.map((c) => FOCUS[c].name)].join(", ")} onClick={() => edit("Fokus", "fokus")} />
+        <SettingRow icon={P.id} color="#ff8592" label="Namn, position och vana" value={`${profile.name} · ${pos} · ${exp}`} onClick={() => edit("Om dig", "om")} />
+        <SettingRow icon={P.gym} color="#ff8a3d" label="Utrustning" value={EQUIPMENT_LABEL[profile.equipment]} onClick={() => edit("Om dig", "om")} />
+        <SettingRow icon={P.target} color="#ffc247" label="Fokus" value={[FOCUS[profile.main].name, ...profile.complements.map((c) => FOCUS[c].name)].join(", ")} onClick={() => edit("Fokus", "fokus")} />
       </div>
 
       <p className="grouplabel">Träningen</p>
       <div className="group glass">
-        <SettingRow label="Vilodag efter match" value={rest} onClick={() => edit("Träningen", "traning")} />
-        <SettingRow label="Variation mellan veckor" value={VARIATION[profile.variation].name} onClick={() => edit("Träningen", "traning")} />
-        <SettingRow label="Förslag på progression" value={prog} onClick={() => edit("Träningen", "traning")} />
+        <SettingRow icon={P.rest} color="#5cc8ff" label="Vilodag efter match" value={rest} onClick={() => edit("Träningen", "traning")} />
+        <SettingRow icon={P.shuffle} color="#c9a7ff" label="Variation mellan veckor" value={VARIATION[profile.variation].name} onClick={() => edit("Träningen", "traning")} />
+        <SettingRow icon={P.up} color="#9ff0c4" label="Förslag på progression" value={prog} onClick={() => edit("Träningen", "traning")} />
       </div>
 
-      <p className="grouplabel">Lag och delning</p>
+      <p className="grouplabel">Notiser</p>
       <div className="group glass">
-        <SettingRow label={props.team.name} value="Du delar antal pass och fokus. Mående delas aldrig." onClick={props.onCoachView} />
-        <SettingRow label="Jag är tränare" value="Byt till tränarläge" onClick={props.onRole} />
+        <label className="setting">
+          <span className="setico" style={{ ["--c" as string]: "#ffc247" }}><Icon d={P.bell} size={18} /></span>
+          <span className="grow"><b>Påminnelse på passdagar</b><span className="small muted">Kl. 15, bara dagar med pass</span></span>
+          <input type="checkbox" role="switch" checked={notify.days} onChange={(e) => setNotify({ ...notify, days: e.target.checked })} />
+        </label>
+        <label className="setting">
+          <span className="setico" style={{ ["--c" as string]: "#5cc8ff" }}><Icon d={P.bell} size={18} /></span>
+          <span className="grow"><b>När tränaren delar ett pass</b><span className="small muted">Med lagets namn i notisen</span></span>
+          <input type="checkbox" role="switch" checked={notify.coach} onChange={(e) => setNotify({ ...notify, coach: e.target.checked })} />
+        </label>
       </div>
+
+      <p className="grouplabel">Det här ser tränaren</p>
+      <section className="glass card privacy">
+        <div>
+          <span className="small" style={{ color: "#9ff0c4", fontWeight: 700 }}>Delas med {props.team.name}</span>
+          <ul>
+            <li>✓ Antal pass per vecka</li>
+            <li>✓ Ditt fokus</li>
+          </ul>
+        </div>
+        <div>
+          <span className="small" style={{ color: "#ff8592", fontWeight: 700 }}>Delas aldrig</span>
+          <ul>
+            <li>✕ Mående och sömn</li>
+            <li>✕ Vikter och anteckningar</li>
+          </ul>
+        </div>
+        <button className="btn glass" style={{ gridColumn: "1 / -1" }} onClick={props.onCoachView}>Se som tränaren</button>
+      </section>
 
       <p className="grouplabel">Mer</p>
       <div className="group glass">
-        <SettingRow label="Om upplägget" value="Microdosing och MD-dagarna" onClick={props.onConcept} />
-        <SettingRow label="Ladda ner mina data" value="Allt du loggat, som fil" onClick={() => props.say("I appen laddas en fil ner här.")} />
-        <SettingRow label="Radera konto" value="Tar bort allt, går inte att ångra" danger onClick={() => props.say("I appen får du bekräfta två gånger först.")} />
+        <SettingRow icon={I.info} color="#ff8592" label="Om upplägget" value="Microdosing och MD-dagarna" onClick={props.onConcept} />
+        <SettingRow icon={P.swapr} color="#5cc8ff" label="Jag är tränare" value="Byt till tränarläge" onClick={props.onRole} />
+        <SettingRow icon={P.down} color="#9ff0c4" label="Ladda ner mina data" value="Allt du loggat, som fil" onClick={() => props.say("I appen laddas en fil ner här.")} />
+        <SettingRow icon={P.out} color="#d9dde6" label="Logga ut" value="Ditt konto finns kvar" onClick={() => props.say("I appen loggas du ut här.")} />
       </div>
+      <button className="more" style={{ color: "#ff8592", display: "block", margin: "14px auto 0" }} onClick={() => props.say("I appen får du bekräfta två gånger först.")}>Radera konto</button>
+      <p className="small faint" style={{ textAlign: "center", margin: "4px 0 0" }}>Gameplan Gym · demo 2</p>
     </>
   );
 }
 
-function SettingRow({ label, value, onClick, danger }: { label: string; value: string; onClick: () => void; danger?: boolean }) {
+function SettingRow({ label, value, onClick, danger, icon, color }: { label: string; value: string; onClick: () => void; danger?: boolean; icon?: string; color?: string }) {
   return (
     <button className="setting" onClick={onClick}>
+      {icon && <span className="setico" style={{ ["--c" as string]: color ?? "#ff8592" }}><Icon d={icon} size={18} /></span>}
       <span className="grow">
         <b style={danger ? { color: "#ff8592" } : undefined}>{label}</b>
         <span className="small muted clamp1">{value}</span>

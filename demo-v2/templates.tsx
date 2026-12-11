@@ -53,6 +53,7 @@ export const SEED_COACH: (DemoTemplate & { share: Share })[] = [
 type Start = (t: { name: string; type: DayType; items: TemplateItem[] }) => void;
 
 export function MyTemplates(props: {
+  top?: ReactNode;
   mine: DemoTemplate[];
   setMine: (t: DemoTemplate[]) => void;
   shared: DemoTemplate[];
@@ -106,6 +107,7 @@ export function MyTemplates(props: {
       <button className="fab" onClick={() => setView({ kind: "new" })} aria-label="Nytt pass">
         + Nytt pass
       </button>
+      {props.top}
       <div className="seg">
         {(
           [
@@ -149,7 +151,7 @@ export function MyTemplates(props: {
           </div>
         )}
         {list.map((t) => (
-          <TemplateCard key={t.id} t={t} badge={tab === "tranare" ? ((t as DemoTemplate & { personal?: boolean }).personal ? "Till dig" : "F15 Testlaget") : undefined} onOpen={() => setView({ kind: tab === "mina" ? "own" : "shared", id: t.id })} />
+          <TemplateCard key={t.id} onStart={props.hasWorkout ? undefined : () => props.onStart({ name: t.name, type: getCategory(t.category).dayType, items: t.items })} t={t} badge={tab === "tranare" ? ((t as DemoTemplate & { personal?: boolean }).personal ? "Till dig" : "F15 Testlaget") : undefined} onOpen={() => setView({ kind: tab === "mina" ? "own" : "shared", id: t.id })} />
         ))}
       </div>
     </>
@@ -170,17 +172,25 @@ export function CatBadge({ category }: { category: TemplateCategory }) {
 
 const TYPE_C: Partial<Record<DayType, string>> = { heavy: "#ff5a5f", power: "#ff8a3d", explosive: "#ffc247", priming: "#fff07a", extra: "#d9dde6" };
 
-function TemplateCard({ t, badge, onOpen }: { t: DemoTemplate; badge?: string; onOpen: () => void }) {
+function TemplateCard({ t, badge, onOpen, onStart }: { t: DemoTemplate; badge?: string; onOpen: () => void; onStart?: () => void }) {
+  const c = getCategory(t.category);
   return (
-    <button className="glass card" style={{ textAlign: "left", cursor: "pointer", width: "100%" }} onClick={onOpen}>
-      <span style={{ display: "flex", alignItems: "center" }}>
-        <CatBadge category={t.category} />
-        <span className="small faint" style={{ marginLeft: "auto" }}>{t.items.length} övn.</span>
-      </span>
-      <b style={{ display: "block", fontSize: 18, marginTop: 8 }}>{t.name}</b>
-      <span className="small muted" style={{ display: "block" }}>{t.items.map((i) => getExercise(i.slug)?.name).join(" · ")}</span>
-      {badge && <span className="tag block" style={{ display: "inline-block", marginTop: 8 }}>{badge}</span>}
-    </button>
+    <div className="glass tcard" style={{ ["--accent" as string]: TYPE_C[c.dayType] ?? "#d9dde6" }}>
+      <button className="tmain" onClick={onOpen}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <CatBadge category={t.category} />
+          {badge && <span className="tag block">{badge}</span>}
+        </span>
+        <b style={{ display: "block", fontSize: 18, marginTop: 8 }}>{t.name}</b>
+        <span className="small muted clamp1">{t.items.map((i) => getExercise(i.slug)?.name).join(" · ")}</span>
+        <span className="small faint" style={{ display: "block", marginTop: 4 }}>{t.items.length} övningar · ca {Math.max(10, t.items.length * 6)} min</span>
+      </button>
+      {onStart && (
+        <button className="tplay" aria-label={`Starta ${t.name}`} onClick={onStart}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden><path d="M7 4.5v15l12-7.5z" /></svg>
+        </button>
+      )}
+    </div>
   );
 }
 

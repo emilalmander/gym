@@ -19,7 +19,7 @@ import {
   type Equipment,
   type PreventionKey,
 } from "@/content/ovningar";
-import { addDays, daysBetween, formatDate, todayISO, weekStartISO } from "@/lib/dates";
+import { addDays, daysBetween, formatDate, isoWeekNumber, todayISO, weekStartISO } from "@/lib/dates";
 import { EXPERIENCE, FOCUS, FOCUS_KEYS, POSITIONS, maxLevelFor, type ExperienceKey, type FocusKey } from "@/lib/focus";
 import { DAY_TYPES, REST_AFTER_MATCH, dayPurpose, mdSortKey, planDays, type DayType, type FieldInput, type MatchInput, type MdDay, type RestAfterMatch } from "@/lib/md";
 import { progressionHint, quickPick, varySession, VARIATION, type ProgressionHint, type VariationKey } from "@/lib/variation";
@@ -47,29 +47,52 @@ export const TYPE_COLOR: Record<DayType, string> = {
 type Scenario = "vanlig" | "tva" | "cup" | "ingen" | "glest";
 const SCENARIO_NAME: Record<Scenario, string> = { vanlig: "En match i veckan", tva: "Två i veckan", cup: "Cuphelg", glest: "Var tionde dag", ingen: "Uppehåll" };
 
+// Kalendern visar hela innevarande och nästa år. Matcherna följer schemat hela
+// säsongen, med sommaruppehåll mitt i juni till mitten av augusti.
+export const CAL_FROM = `${TODAY.slice(0, 4)}-01-01`;
+export const CAL_TO = `${Number(TODAY.slice(0, 4)) + 1}-12-31`;
+const CAL_DAYS = daysBetween(CAL_FROM, CAL_TO) + 1;
+const inBreak = (d: string) => d.slice(5) >= "06-15" && d.slice(5) <= "08-15";
+const OPP = ["IK Norrsken", "HK Vågen", "Lugi", "Redbergslid", "Kärra", "Önnered", "Kroppskultur", "Ystad", "Skövde", "Alingsås"];
+const WK_FROM = Math.floor(daysBetween(MON, CAL_FROM) / 7) - 1;
+const WK_TO = Math.ceil(daysBetween(MON, CAL_TO) / 7) + 1;
+
 function scenarioMatches(s: Scenario): MatchInput[] {
-  const w = (week: number, day: number, opponent: string) => ({ date: addDays(MON, week * 7 + day), opponent });
-  switch (s) {
-    case "vanlig":
-      return [w(-1, 5, "IK Norrsken"), w(0, 5, "HK Vågen"), w(1, 5, "Lugi"), w(2, 5, "Redbergslid")];
-    case "tva":
-      return [w(-1, 5, "IK Norrsken"), w(0, 2, "HK Vågen"), w(0, 5, "Lugi"), w(1, 5, "Redbergslid"), w(2, 2, "Kärra"), w(2, 5, "Önnered")];
-    case "cup":
-      return [w(-1, 5, "IK Norrsken"), w(0, 4, "Cup: Kroppskultur"), w(0, 5, "Cup: Önnered"), w(0, 5, "Cup: Kärra"), w(0, 6, "Cup: final"), w(1, 5, "Lugi"), w(2, 5, "Redbergslid")];
-    case "glest":
-      return [w(-1, 5, "IK Norrsken"), w(1, 1, "HK Vågen"), w(2, 4, "Lugi")];
-    case "ingen":
-      return [];
-  }
-}
-function gapMatches(gap: number): MatchInput[] {
+  if (s === "ingen") return [];
+  if (s === "glest") return gapMatches(10);
   const out: MatchInput[] = [];
-  for (let d = addDays(MON, -2), i = 0; d <= addDays(MON, 21); d = addDays(d, gap), i++) out.push({ date: d, opponent: `Match ${i + 1}` });
+  const w = (week: number, day: number, opponent: string) => {
+    const date = addDays(MON, week * 7 + day);
+    if (!inBreak(date)) out.push({ date, opponent });
+  };
+  for (let wk = WK_FROM; wk <= WK_TO; wk++) {
+    const opp = OPP[(((wk + 1) % OPP.length) + OPP.length) % OPP.length];
+    if (s === "cup" && wk === 0) {
+      w(0, 4, "Cup: Kroppskultur");
+      w(0, 5, "Cup: Önnered");
+      w(0, 5, "Cup: Kärra");
+      w(0, 6, "Cup: final");
+      continue;
+    }
+    if (s === "tva" && wk % 2 === 0) w(wk, 2, OPP[(((wk + 5) % OPP.length) + OPP.length) % OPP.length]);
+    w(wk, 5, opp);
+  }
   return out;
 }
+/** Matcher med ett bestämt antal dagar emellan, för att se hur planen reagerar. */
+function gapMatches(gap: number): MatchInput[] {
+  const out: MatchInput[] = [];
+  let i = 0;
+  for (let d = addDays(MON, -2); d >= CAL_FROM; d = addDays(d, -gap)) if (!inBreak(d)) out.unshift({ date: d, opponent: "" });
+  for (let d = addDays(MON, -2 + gap); d <= CAL_TO; d = addDays(d, gap)) if (!inBreak(d)) out.push({ date: d, opponent: "" });
+  return out.map((m) => ({ ...m, opponent: `Match ${++i}` }));
+}
 
-const SAMPLE_FIELD: FieldInput[] = [-1, 0, 1, 2].flatMap((wk) =>
-  [0, 1, 3, 4].map((d) => ({ date: addDays(MON, wk * 7 + d), intensity: d === 1 ? ("hard" as const) : ("normal" as const), kind: "team" as const })),
+// Laget tränar måndag, tisdag (tuff), torsdag och fredag, utom på sommaren.
+const SAMPLE_FIELD: FieldInput[] = Array.from({ length: WK_TO - WK_FROM + 1 }, (_, k) => WK_FROM + k).flatMap((wk) =>
+  [0, 1, 3, 4]
+    .map((d) => ({ date: addDays(MON, wk * 7 + d), intensity: d === 1 ? ("hard" as const) : ("normal" as const), kind: "team" as const }))
+    .filter((f) => !inBreak(f.date)),
 );
 const intensityName = (i: FieldInput["intensity"]) => (i === "hard" ? "tuff" : i === "light" ? "lätt" : "normal");
 
@@ -232,7 +255,13 @@ function App() {
   const fieldUsed = useMemo(() => (fresh ? field.filter((f) => !SAMPLE_FIELD.includes(f)) : field), [fresh, field]);
   const weeks = useMemo(() => planDays(addDays(MON, -7), 28, matches, fieldUsed, { restAfterMatch, blocked, overrides }), [matches, fieldUsed, restAfterMatch, blocked, overrides]);
   const autoWeeks = useMemo(() => planDays(addDays(MON, -7), 28, matches, fieldUsed, { restAfterMatch, blocked }), [matches, fieldUsed, restAfterMatch, blocked]);
-  const day = weeks.find((d) => d.date === selected) ?? weeks[7];
+  const day = useMemo(
+    () => weeks.find((d) => d.date === selected) ?? planDays(selected, 1, matches, fieldUsed, { restAfterMatch, blocked, overrides })[0],
+    [weeks, selected, matches, fieldUsed, restAfterMatch, blocked, overrides],
+  );
+  const onCal = screen === "kalender";
+  const cal = useMemo(() => (onCal ? planDays(CAL_FROM, CAL_DAYS, matches, fieldUsed, { restAfterMatch, blocked, overrides }) : []), [onCal, matches, fieldUsed, restAfterMatch, blocked, overrides]);
+  const calAuto = useMemo(() => (onCal ? planDays(CAL_FROM, CAL_DAYS, matches, fieldUsed, { restAfterMatch, blocked }) : []), [onCal, matches, fieldUsed, restAfterMatch, blocked]);
   const todayDay = weeks.find((d) => d.date === TODAY)!;
 
   const w: Wellness | null = wellness.sleep && wellness.soreness && wellness.energy ? (wellness as Wellness) : null;
@@ -299,8 +328,8 @@ function App() {
   const bump = () => setExVersion((v) => v + 1);
 
   function editDay(date: string) {
-    const d = weeks.find((x) => x.date === date)!;
-    const auto = autoWeeks.find((x) => x.date === date)!;
+    const d = cal.find((x) => x.date === date) ?? weeks.find((x) => x.date === date)!;
+    const auto = calAuto.find((x) => x.date === date) ?? autoWeeks.find((x) => x.date === date)!;
     setSheet({
       body: (
         <DayEditor
@@ -655,7 +684,7 @@ function App() {
             wellness={wellness}
             quickWellness={(k) => setWellness(wellness.sleep === QUICK_WELLNESS[k].w.sleep && wellness.energy === QUICK_WELLNESS[k].w.energy && wellness.soreness === QUICK_WELLNESS[k].w.soreness ? {} : QUICK_WELLNESS[k].w)}
             onWellness={openWellness}
-            nextMatch={matches.find((m) => m.date >= TODAY) ?? null}
+            nextMatch={[...matches].sort((a, b) => a.date.localeCompare(b.date)).find((m) => m.date >= TODAY) ?? null}
             fresh={fresh}
             onStart={startWorkout}
             onCustomize={() => go("anpassa", { keepDay: true })}
@@ -702,7 +731,7 @@ function App() {
         )}
         {screen === "kalender" && (
           <Calendar
-            weeks={weeks}
+            days={cal}
             fresh={fresh && matches.length === 0}
             onPick={editDay}
             adjustments={blocked.length + Object.keys(overrides).length}
@@ -1240,31 +1269,111 @@ function Customize(props: {
 }
 
 // ------------------------------------------------------------------ Kalender
-function Calendar(props: { weeks: MdDay[]; fresh: boolean; onPick: (d: string) => void; adjustments: number; onReset: () => void; onAdd: () => void }) {
-  const legend: [DayType, string][] = [
-    ["match", "Match"],
-    ["heavy", "Styrka"],
-    ["power", "Power"],
-    ["explosive", "Explosivt"],
-    ["priming", "Toppning"],
-  ];
+const MONTHS = ["Januari", "Februari", "Mars", "April", "Maj", "Juni", "Juli", "Augusti", "September", "Oktober", "November", "December"];
+const ym = (d: string) => d.slice(0, 7);
+function monthGrid(month: string): string[] {
+  // Måndag före den första till söndag efter den sista, hela veckor.
+  const first = `${month}-01`;
+  const [y, m] = month.split("-").map(Number);
+  const last = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+  const out: string[] = [];
+  for (let d = weekStartISO(first); d <= addDays(weekStartISO(last), 6); d = addDays(d, 1)) out.push(d);
+  return out;
+}
+function shiftMonth(month: string, n: number) {
+  const [y, m] = month.split("-").map(Number);
+  const t = (y * 12 + (m - 1) + n);
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+}
+/** Det man ser på en dag i kalendern, i ord. */
+function dayLine(d: MdDay): string {
+  const parts: string[] = [];
+  if (d.opponents.length) parts.push(d.opponents.join(" · "));
+  if (d.blocked) parts.push("Kan inte träna");
+  if (d.field) parts.push(`Planträning, ${intensityName(d.field)}`);
+  if (d.plannedGym) parts.push("Eget gympass");
+  if (d.overridden) parts.push("Egen passtyp");
+  return parts.join(" · ");
+}
+
+type CalView = "vecka" | "manad" | "ar";
+
+function Calendar(props: { days: MdDay[]; fresh: boolean; onPick: (d: string) => void; adjustments: number; onReset: () => void; onAdd: () => void }) {
+  const [view, setView] = useState<CalView>("vecka");
+  const [week, setWeek] = useState(MON);
+  const [month, setMonth] = useState(ym(TODAY));
+  const [year, setYear] = useState(Number(TODAY.slice(0, 4)));
+  const byDate = useMemo(() => new Map(props.days.map((d) => [d.date, d])), [props.days]);
+  const get = (d: string) => byDate.get(d);
+  const minYear = Number(CAL_FROM.slice(0, 4));
+  const maxYear = Number(CAL_TO.slice(0, 4));
+
+  let title = "";
+  let canPrev = true;
+  let canNext = true;
+  let isNow = true;
+  let move = (_n: number) => {};
+  let toNow = () => {};
+  if (view === "vecka") {
+    const end = addDays(week, 6);
+    title = `Vecka ${isoWeekNumber(week)} · ${Number(week.slice(8))}${week.slice(5, 7) !== end.slice(5, 7) ? ` ${formatDate(week, { month: "short" }).replace(".", "")}` : ""}–${formatDate(end, { day: "numeric", month: "short" }).replace(".", "")}`;
+    canPrev = addDays(week, -1) >= CAL_FROM;
+    canNext = addDays(week, 7) <= CAL_TO;
+    isNow = week === MON;
+    move = (n) => setWeek(addDays(week, 7 * n));
+    toNow = () => setWeek(MON);
+  } else if (view === "manad") {
+    const [y, m] = month.split("-").map(Number);
+    title = `${MONTHS[m - 1]} ${y}`;
+    canPrev = shiftMonth(month, -1) >= ym(CAL_FROM);
+    canNext = shiftMonth(month, 1) <= ym(CAL_TO);
+    isNow = month === ym(TODAY);
+    move = (n) => setMonth(shiftMonth(month, n));
+    toNow = () => setMonth(ym(TODAY));
+  } else {
+    title = String(year);
+    canPrev = year > minYear;
+    canNext = year < maxYear;
+    isNow = year === Number(TODAY.slice(0, 4));
+    move = (n) => setYear(year + n);
+    toNow = () => setYear(Number(TODAY.slice(0, 4)));
+  }
+
   return (
     <>
+      <div className="seg" role="tablist" aria-label="Visa kalendern som" style={{ marginBottom: 12 }}>
+        {(
+          [
+            ["vecka", "Vecka"],
+            ["manad", "Månad"],
+            ["ar", "År"],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={view === k} aria-pressed={view === k} onClick={() => setView(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+
+      <div className="calnav">
+        <button className="iconbtn" aria-label="Föregående" disabled={!canPrev} onClick={() => move(-1)}>
+          <Icon d={I.back} />
+        </button>
+        <b>{title}</b>
+        {!isNow && (
+          <button className="btn glass sm" onClick={toNow}>
+            Idag
+          </button>
+        )}
+        <button className="iconbtn" aria-label="Nästa" disabled={!canNext} onClick={() => move(1)}>
+          <Icon d={I.chev} />
+        </button>
+      </div>
+
       {props.fresh && (
         <Empty icon={I.cal} title="Inga matcher än" text="Lägg in lagets matcher så räknar appen ut när du ska köra styrka, power, explosivt och toppning." action={<button className="btn red" onClick={props.onAdd}>+ Lägg in match</button>} />
       )}
-      <div className="legend">
-        {legend.map(([t, l]) => (
-          <span key={t}>
-            <i style={{ background: TYPE_COLOR[t] }} />
-            {l}
-          </span>
-        ))}
-        <span>
-          <i className="dotlg" />
-          Planträning
-        </span>
-      </div>
+
       {props.adjustments > 0 && (
         <div className="glass row" style={{ marginBottom: 10 }}>
           <span className="grow">
@@ -1274,35 +1383,152 @@ function Calendar(props: { weeks: MdDay[]; fresh: boolean; onPick: (d: string) =
           <button className="btn glass sm" onClick={props.onReset}>Återställ</button>
         </div>
       )}
-      {[0, 1, 2].map((wk) => {
-        const days = props.weeks.slice(7 + wk * 7, 14 + wk * 7);
-        const events = days.filter((d) => d.opponents.length || d.plannedGym);
-        return (
-          <section key={wk} className="glass" style={{ padding: "10px 8px", marginBottom: 10 }}>
-            <p className="eyebrow" style={{ margin: "0 6px 6px" }}>
-              {wk === 0 ? "Den här veckan" : wk === 1 ? "Nästa vecka" : `Vecka från ${formatDate(days[0].date)}`}
-            </p>
-            <WeekStrip week={days} selected={TODAY} onPick={props.onPick} />
-            {events.length > 0 && (
-              <div style={{ display: "grid", gap: 2, marginTop: 6, padding: "0 6px" }}>
-                {events.map((d) => (
-                  <div key={d.date} className="small muted">
-                    <b style={{ color: "var(--text)" }}>{WD[props.weeks.indexOf(d) % 7]}</b> {d.opponents.join(" · ")}
-                    {d.opponents.length && d.plannedGym ? " · " : ""}
-                    {d.plannedGym ? "Eget gympass" : ""}
-                  </div>
-                ))}
-              </div>
-            )}
+
+      {view === "vecka" && (
+        <div className="agenda">
+          {Array.from({ length: 7 }, (_, i) => addDays(week, i)).map((date, i) => {
+            const d = get(date);
+            if (!d) return null;
+            const line = dayLine(d);
+            const isToday = date === TODAY;
+            return (
+              <button key={date} className={`aday glass${isToday ? " now" : ""}${d.type === "match" ? " match" : ""}`} onClick={() => props.onPick(date)}>
+                <span className="adate">
+                  <span>{WD[i]}</span>
+                  <b>{Number(date.slice(8))}</b>
+                </span>
+                <span className="grow">
+                  <span className="atype">
+                    {d.blocked ? <span className="md blocked">✕</span> : <span className={d.overridden ? "ovr" : undefined}><Md day={d} /></span>}
+                    <b style={{ color: d.type === "rest" ? "var(--faint)" : undefined }}>{d.blocked ? "Ingen träning" : d.type === "rest" ? "Inget gympass" : DAY_TYPES[d.type].name}</b>
+                    {DAY_TYPES[d.type].minutes && !d.blocked && <span className="small faint">{DAY_TYPES[d.type].minutes}</span>}
+                  </span>
+                  {line && <span className="small muted clamp1">{line}</span>}
+                </span>
+                <Icon d={I.chev} size={18} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {view === "manad" && (
+        <>
+          <section className="glass month">
+            {WD.map((w) => (
+              <span key={w} className="mwd">{w.slice(0, 1)}</span>
+            ))}
+            {monthGrid(month).map((date) => {
+              const d = get(date);
+              const out = ym(date) !== month;
+              return (
+                <button
+                  key={date}
+                  className={`mday${out ? " out" : ""}${date === TODAY ? " now" : ""}`}
+                  disabled={!d}
+                  aria-label={d ? `${formatDate(date, { weekday: "long", day: "numeric", month: "long" })}: ${d.blocked ? "kan inte träna" : DAY_TYPES[d.type].name}${dayLine(d) ? ", " + dayLine(d) : ""}` : undefined}
+                  onClick={() => props.onPick(date)}
+                >
+                  <span className="mnum">{Number(date.slice(8))}</span>
+                  {d && (d.blocked ? <span className="mtag blocked">✕</span> : d.type !== "rest" && <span className={`mtag${d.overridden ? " ovr" : ""}`} style={{ ["--c" as string]: TYPE_COLOR[d.type] }}>{d.label}</span>)}
+                  {d?.field && <span className="mdot" style={{ opacity: d.field === "hard" ? 1 : 0.5 }} />}
+                </button>
+              );
+            })}
           </section>
-        );
-      })}
-      <p className="small faint" style={{ textAlign: "center", margin: "4px 0 0" }}>Tryck på en dag för att ändra den. Passen runt omkring räknas om.</p>
+          <MonthSummary days={props.days.filter((d) => ym(d.date) === month)} onPick={props.onPick} />
+        </>
+      )}
+
+      {view === "ar" && (
+        <div className="year">
+          {MONTHS.map((name, mi) => {
+            const mo = `${year}-${String(mi + 1).padStart(2, "0")}`;
+            const days = props.days.filter((d) => ym(d.date) === mo);
+            const nMatch = days.filter((d) => d.type === "match").length;
+            const nPass = days.filter((d) => d.session).length;
+            return (
+              <button
+                key={mo}
+                className={`ymonth glass${mo === ym(TODAY) ? " now" : ""}`}
+                onClick={() => {
+                  setMonth(mo);
+                  setView("manad");
+                }}
+              >
+                <span className="yname">{name.slice(0, 3)}</span>
+                <span className="ygrid">
+                  {monthGrid(mo).map((date) => {
+                    const d = ym(date) === mo ? get(date) : undefined;
+                    return <i key={date} className={!d ? "e" : date === TODAY ? "t" : undefined} style={d && d.type !== "rest" ? { background: TYPE_COLOR[d.type] } : undefined} />;
+                  })}
+                </span>
+                <span className="small faint">{nMatch ? `${nMatch} matcher, ${nPass} pass` : nPass ? `${nPass} pass` : "Uppehåll"}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="legend">
+        {(
+          [
+            ["match", "Match"],
+            ["heavy", "Styrka"],
+            ["power", "Power"],
+            ["explosive", "Explosivt"],
+            ["priming", "Toppning"],
+            ["recovery", "Vila"],
+          ] as [DayType, string][]
+        ).map(([t, l]) => (
+          <span key={t}>
+            <i style={{ background: TYPE_COLOR[t] }} />
+            {l}
+          </span>
+        ))}
+        {view !== "ar" && (
+          <span>
+            <i className="dotlg" />
+            Planträning
+          </span>
+        )}
+      </div>
+      <p className="small faint" style={{ textAlign: "center", margin: "6px 0 0" }}>
+        {view === "ar" ? "Tryck på en månad för att se den." : "Tryck på en dag för att ändra den. Passen runt omkring räknas om."}
+      </p>
       <Dock>
         <button className="btn red lg" onClick={props.onAdd}>
           <Icon d={I.plus} size={18} /> Lägg till match eller träning
         </button>
       </Dock>
+    </>
+  );
+}
+
+function MonthSummary({ days, onPick }: { days: MdDay[]; onPick: (d: string) => void }) {
+  const matches = days.filter((d) => d.type === "match");
+  const pass = days.filter((d) => d.session).length;
+  return (
+    <>
+      <div className="kpis" style={{ margin: "12px 0" }}>
+        <div className="glass"><b>{matches.length}</b><span>matcher</span></div>
+        <div className="glass"><b>{pass}</b><span>gympass</span></div>
+        <div className="glass"><b>{days.filter((d) => d.field).length}</b><span>planträningar</span></div>
+      </div>
+      {matches.length > 0 && (
+        <div className="list">
+          {matches.map((d) => (
+            <button key={d.date} className="glass row tap" onClick={() => onPick(d.date)}>
+              <span className="md" style={{ ["--c" as string]: TYPE_COLOR.match }}>MD</span>
+              <span className="grow">
+                <b>{d.opponents.join(" · ") || "Match"}</b>
+                <span className="small muted">{formatDate(d.date, { weekday: "long", day: "numeric", month: "long" })}</span>
+              </span>
+              <Icon d={I.chev} size={18} />
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }

@@ -276,3 +276,46 @@ nav.tabs.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .toptabs+.stickysearch{margin-top:-14px}
 .preview .grow{flex:1;min-width:0}
 .preview>.small{white-space:nowrap;flex:none}
+
+/* Kalender: vecka, månad, år */
+.calnav{display:flex;align-items:center;gap:6px;margin:0 -6px 12px}
+.calnav b{flex:1;text-align:center;font:800 22px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.calnav .iconbtn:disabled{opacity:.25}
+.agenda{display:grid;gap:6px}
+.aday{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 12px;text-align:left;cursor:pointer;border-radius:18px}
+.aday.now{border-color:rgb(255 51 70/.6);box-shadow:inset 3px 0 0 var(--red),0 22px 44px -22px rgb(0 0 0/.75)}
+.aday.match{background-color:rgb(255 51 70/.16)}
+.adate{display:flex;flex-direction:column;align-items:center;width:34px;flex:none;line-height:1.1}
+.adate span{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--faint)}
+.adate b{font:800 22px/1 "Barlow Condensed",sans-serif}
+.aday.now .adate b,.aday.now .adate span{color:var(--red)}
+.aday .grow{flex:1;min-width:0;display:grid;gap:3px}
+.atype{display:flex;align-items:center;gap:8px}
+.atype .md{min-width:52px}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:8px 6px;border-radius:20px}
+.mwd{text-align:center;font-size:11px;font-weight:700;color:var(--faint);padding:2px 0 6px}
+.mday{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;padding:5px 1px;border:1px solid transparent;border-radius:12px;background:none;cursor:pointer}
+.mday:active{background:rgb(255 255 255/.08)}
+.mday.out{opacity:.3}
+.mday.now{border-color:var(--red);background:rgb(255 51 70/.12)}
+.mday.now .mnum{color:var(--red)}
+.mnum{font-size:14px;font-weight:700}
+.mtag{display:block;width:100%;max-width:44px;height:18px;border-radius:6px;background:var(--c);color:#140306;font:800 11px/18px "Barlow Condensed",sans-serif;text-align:center;white-space:nowrap;overflow:hidden}
+.mtag.blocked{background:none;border:1px dashed var(--line2);color:var(--faint);line-height:16px}
+.mtag.ovr{box-shadow:0 0 0 1.5px var(--text)}
+.mdot{width:5px;height:5px;border-radius:50%;background:var(--orange)}
+.year{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:420px){.year{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ymonth{display:grid;gap:6px;padding:10px;text-align:left;cursor:pointer;border-radius:16px}
+.ymonth.now{border-color:rgb(255 51 70/.6)}
+.yname{font:800 16px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.ymonth.now .yname{color:var(--red)}
+.ygrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.ygrid i{aspect-ratio:1;border-radius:2px;background:rgb(255 255 255/.08)}
+.ygrid i.e{background:none}
+.ygrid i.t{outline:1.5px solid #fff}
+.legend{margin:14px 2px 0;justify-content:center}
+.year{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ymonth{padding:8px 7px;gap:5px}
+.ymonth .small{font-size:11px;line-height:1.25}
+.ygrid{gap:1.5px}

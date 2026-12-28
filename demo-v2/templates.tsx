@@ -1,9 +1,9 @@
 // Demo: Mina pass och tränarens pass. Samma kategorier och startdoser som
 // appen (src/lib/templates.ts). Allt ligger i minnet.
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { alternativesFor, canDo, EQUIPMENT_LABEL, EXERCISE_TABS, EXERCISES, getExercise, inTab, searchExercises, type Equipment, type Level } from "@/content/ovningar";
 import { describePrescription } from "@/lib/suggest";
-import { quickPick, varySession } from "@/lib/variation";
+import { varySession } from "@/lib/variation";
 import { defaultItem, getCategory, TEMPLATE_CATEGORIES, type TemplateCategory, type TemplateItem } from "@/lib/templates";
 import type { DayType } from "@/lib/md";
 
@@ -324,32 +324,63 @@ function Editor(props: {
       </h3>
       {mode !== "new" && items.length > 0 && (
         <p className="small muted" style={{ marginTop: -4 }}>
-          {mode === "shared" ? "Tryck på en övning för att ändra set, reps eller byta den. Tränarens pass ändras inte." : "Tryck på en övning för att ändra den. Ändringarna sparas bara om du trycker Spara."}
+          {mode === "shared" ? "Justera set och reps, byt övning eller slumpa med tärningen. Tränarens pass ändras aldrig, bara din kopia." : "Justera, byt eller slumpa. Ändringarna sparas bara om du trycker Spara."}
         </p>
       )}
       <div className="list">
         {items.map((it, i) => {
           const e = getExercise(it.slug)!;
           const isOpen = open === i;
-          const alts = swap === i ? alternativesFor(it.slug, props.coach ? "gym" : props.equipment, props.coach ? 3 : props.maxLevel) : [];
+          const opts = swap === i ? swapOptions(it.slug, category, items.map((x) => x.slug), props.coach ? "gym" : props.equipment, props.coach ? 3 : props.maxLevel) : null;
+          const alts = opts ? opts.all : [];
           return (
             <div key={`${it.slug}-${i}`} className="glass" style={isOpen ? { borderColor: "rgb(255 51 70/.5)" } : undefined}>
-              <button
-                className="row"
-                style={{ width: "100%", background: "none", border: 0, cursor: "pointer", textAlign: "left" }}
-                aria-expanded={isOpen}
-                onClick={() => {
-                  setOpen(isOpen ? null : i);
-                  setSwap(null);
-                }}
-              >
+              <div className="row exrow">
                 <span className="num">{i + 1}</span>
                 <span className="grow">
                   <b>{e.name}</b>
                   <span className="small muted">{describePrescription(it, e.perSide)}</span>
                 </span>
-                <span className="small faint" style={{ fontWeight: 600 }}>{isOpen ? "Klar" : "Ändra"}</span>
-              </button>
+                <span className="exbtns">
+                  <button
+                    className="btn glass sm"
+                    aria-expanded={isOpen}
+                    aria-pressed={isOpen}
+                    onClick={() => {
+                      setOpen(isOpen ? null : i);
+                      setSwap(null);
+                    }}
+                  >
+                    {isOpen ? "Klar" : "Justera"}
+                  </button>
+                  <button
+                    className="btn glass sm"
+                    aria-expanded={swap === i}
+                    aria-pressed={swap === i}
+                    onClick={() => {
+                      setSwap(swap === i ? null : i);
+                      setOpen(null);
+                    }}
+                  >
+                    Byt
+                  </button>
+                  <button
+                    className="btn glass sm dice"
+                    title="Slumpa en annan övning"
+                    aria-label={`Slumpa en annan övning i stället för ${e.name}`}
+                    onClick={() => {
+                      const o = swapOptions(it.slug, category, items.map((x) => x.slug), props.coach ? "gym" : props.equipment, props.coach ? 3 : props.maxLevel);
+                      // Samma rörelse i första hand, annars något annat ur passets kategori.
+                      const pool = o.same.length ? o.same : o.cat;
+                      if (pool.length) patch(i, { slug: pool[Math.floor(Math.random() * pool.length)].slug });
+                      else setMsg("Det finns ingen annan övning i samma kategori att slumpa fram.");
+                      setSwap(null);
+                    }}
+                  >
+                    <DiceIcon />
+                  </button>
+                </span>
+              </div>
               {isOpen && (
                 <div style={{ borderTop: "1px solid var(--line)", padding: 14, display: "grid", gap: 14 }}>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
@@ -379,18 +410,6 @@ function Editor(props: {
                     </div>
                   )}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <button className="btn glass sm" aria-expanded={swap === i} onClick={() => setSwap(swap === i ? null : i)}>Byt övning</button>
-                    <button
-                      className="btn glass sm"
-                      title="Slumpa en annan övning"
-                      aria-label={`Quick pick för ${e.name}`}
-                      onClick={() => {
-                        const p = quickPick(it.slug, items.map((x) => x.slug), props.coach ? "gym" : props.equipment, props.coach ? 3 : props.maxLevel);
-                        if (p) patch(i, { slug: p.slug });
-                      }}
-                    >
-                      🎲
-                    </button>
                     <button className="btn glass sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Flytta upp">↑</button>
                     <button className="btn glass sm" disabled={i === items.length - 1} onClick={() => move(i, 1)} aria-label="Flytta ner">↓</button>
                     <button
@@ -405,28 +424,33 @@ function Editor(props: {
                       Ta bort
                     </button>
                   </div>
-                  {swap === i && (
-                    <div className="list" style={{ gap: 4 }}>
-                      {alts.length === 0 && <p className="small muted" style={{ margin: 0 }}>Ingen annan övning med samma rörelse. Ta bort och lägg till en annan.</p>}
-                      {alts.map((a) => (
-                        <button
-                          key={a.slug}
-                          className="row"
-                          style={{ background: "rgb(0 0 0/.15)", border: 0, borderRadius: 12, cursor: "pointer", textAlign: "left" }}
-                          onClick={() => {
-                            patch(i, { slug: a.slug });
-                            setSwap(null);
-                          }}
-                        >
-                          <span className="grow">
-                            <b>{a.name}</b>
-                          </span>
-                          <span className="small faint">{EQUIPMENT_LABEL[a.needs]}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
+              )}
+              {swap === i && (
+                <div className="swaplist">
+                  <p className="small muted" style={{ margin: "0 0 2px", fontWeight: 600 }}>Välj vad du vill byta till</p>
+                {alts.length === 0 && <p className="small muted" style={{ margin: 0 }}>Ingen annan övning i samma kategori. Ta bort och lägg till en annan.</p>}
+                {alts.map((a, k) => (
+                  <Fragment key={a.slug}>
+                  {opts && k === 0 && opts.same.length > 0 && <p key="h1" className="small faint" style={{ margin: "4px 0 0" }}>Samma rörelse</p>}
+                  {opts && k === opts.same.length && opts.cat.length > 0 && <p key="h2" className="small faint" style={{ margin: "8px 0 0" }}>Fler i samma kategori</p>}
+                  <button
+                    key={a.slug}
+                    className="row"
+                    style={{ background: "rgb(0 0 0/.15)", border: 0, borderRadius: 12, cursor: "pointer", textAlign: "left" }}
+                    onClick={() => {
+                      patch(i, { slug: a.slug });
+                      setSwap(null);
+                    }}
+                  >
+                    <span className="grow">
+                      <b>{a.name}</b>
+                    </span>
+                    <span className="small faint">{EQUIPMENT_LABEL[a.needs]}</span>
+                  </button>
+                  </Fragment>
+                ))}
+              </div>
               )}
             </div>
           );
@@ -485,6 +509,30 @@ function Editor(props: {
         <button className="more" style={{ color: "#ff8592", marginTop: 8 }} onClick={props.onDelete}>Ta bort passet</button>
       )}
     </>
+  );
+}
+
+/** Övningar man kan byta till: samma rörelse först, sedan resten av passets kategori. Aldrig den nuvarande. */
+function swapOptions(slug: string, category: TemplateCategory, inPass: string[], equipment: Equipment, maxLevel: Level) {
+  const same = alternativesFor(slug, equipment, maxLevel).filter((e) => !inPass.includes(e.slug));
+  const tab = EXERCISE_TABS.find((t) => t.key === category);
+  const cur = getExercise(slug);
+  const cat = EXERCISES.filter(
+    (e) => e.slug !== slug && !inPass.includes(e.slug) && !same.includes(e) && canDo(e, equipment, maxLevel) && (tab ? inTab(tab, e) : e.category === cur?.category),
+  );
+  return { same, cat, all: [...same, ...cat] };
+}
+
+function DiceIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="3.5" />
+      <circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none" />
+    </svg>
   );
 }
 

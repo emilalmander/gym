@@ -75,6 +75,9 @@ export function DayEditor(props: {
   onBlocked: (v: boolean) => void;
   onOverride: (t: DayType | undefined) => void;
   onOpen: () => void;
+  showBall?: boolean;
+  ball?: boolean;
+  onBall?: () => void;
 }) {
   const { day } = props;
   const isMatch = day.type === "match";
@@ -95,6 +98,15 @@ export function DayEditor(props: {
             </span>
             <input type="checkbox" checked={props.blocked} onChange={(e) => props.onBlocked(e.target.checked)} style={{ width: 22, height: 22, accentColor: "var(--red)" }} />
           </label>
+          {props.showBall && (
+            <label className="glass row" style={{ cursor: "pointer", marginTop: 8 }}>
+              <span className="grow">
+                <b>Handbollsträning den här dagen</b>
+                <span className="small muted">Frivilligt. Syns som en boll i kalendern.</span>
+              </span>
+              <input type="checkbox" role="switch" checked={Boolean(props.ball)} onChange={() => props.onBall?.()} />
+            </label>
+          )}
           {!props.blocked && (
             <>
               <p style={{ fontWeight: 700, margin: "16px 0 8px" }}>Passtyp den här dagen</p>

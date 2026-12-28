@@ -28,6 +28,7 @@ import { progressionHint, quickPick, varySession, VARIATION, type ProgressionHin
 import { CoachQuestions, Concept, DayEditor, ExerciseForm, RestQuestion, VideoLink, type Team } from "./extras";
 import { describePrescription, QUALITY_TIP, suggestSession, type Prescription, type Wellness } from "@/lib/suggest";
 import type { TemplateItem } from "@/lib/templates";
+import { Ball, HealthCard, HealthForm, HealthHistory, InjuryNudge, InjuryScreen, MatchCycle, RehabCard, RehabDetail, RehabScreen, seedHealth, seedInjuries, seedRehab, type HealthEntry, type HealthLog, type Injury, type RehabProgram } from "./health";
 import { CoachTemplates, MyTemplates, SEED_COACH, SEED_MINE, type DemoTemplate } from "./templates";
 
 const TODAY = todayISO();
@@ -114,7 +115,7 @@ type Profile = {
 type LoggedSet = { kg: string; reps: string; rir: number | null; done: boolean };
 type WorkoutState = { date: string; label: string; type: DayType; items: Prescription[]; sets: LoggedSet[][] };
 type Summary = { label: string; type: DayType; sets: number; total: number; minutes: number; volume: number; exercises: number };
-type Screen = "idag" | "anpassa" | "kalender" | "pass" | "klar" | "utveckling" | "bibliotek" | "profil" | "om" | "laget";
+type Screen = "idag" | "anpassa" | "skador" | "rehab" | "kalender" | "pass" | "klar" | "utveckling" | "bibliotek" | "profil" | "om" | "laget";
 type Tab = "idag" | "kalender" | "pass" | "utveckling" | "bibliotek" | "laget" | "om";
 type Toast = { text: string; undo?: () => void; id: number };
 
@@ -122,6 +123,8 @@ const TAB_OF: Record<Screen, Tab> = {
   idag: "idag",
   anpassa: "idag",
   profil: "idag",
+  skador: "idag",
+  rehab: "idag",
   kalender: "kalender",
   pass: "pass",
   klar: "pass",
@@ -189,13 +192,11 @@ function Dock({ children }: { children: ReactNode }) {
   return <div className="dockbar">{children}</div>;
 }
 
-const QUICK_WELLNESS: Record<"pigg" | "okej" | "sliten", { label: string; emoji: string; w: Wellness }> = {
-  pigg: { label: "Pigg", emoji: "⚡", w: { sleep: 4, energy: 4, soreness: 2 } as Wellness },
-  okej: { label: "Okej", emoji: "👌", w: { sleep: 3, energy: 3, soreness: 3 } as Wellness },
-  sliten: { label: "Sliten", emoji: "🪫", w: { sleep: 2, energy: 2, soreness: 4 } as Wellness },
-};
 
 // ------------------------------------------------------------------ App
+/** Visa handbollsmarkeringen (inställning i Profil). Sätts av App varje rendering. */
+let showBallGlobal = true;
+
 function App() {
   const [screen, setScreen] = useState<Screen>("idag");
   const scrolls = useRef<Partial<Record<Screen, number>>>({});
@@ -224,7 +225,12 @@ function App() {
   const [, setExVersion] = useState(0);
   const isCoach = profile.role === "tranare";
   const restAfterMatch = profile.restAfterMatch === "team" ? team.restAfterMatch : profile.restAfterMatch;
-  const [wellness, setWellness] = useState<Partial<Wellness>>({});
+  const [health, setHealth] = useState<HealthLog>(seedHealth);
+  const [injuries, setInjuries] = useState<Injury[]>(seedInjuries);
+  const [rehab, setRehab] = useState<RehabProgram[]>(seedRehab);
+  const [showBall, setShowBall] = useState(true);
+  const backTo = useRef<Screen>("idag");
+  showBallGlobal = showBall;
   const [little, setLittle] = useState<string[]>([]);
   const [blocks, setBlocks] = useState<PreventionKey[]>([]);
   const [swaps, setSwaps] = useState<Record<number, string>>({});
@@ -274,7 +280,10 @@ function App() {
   const calAuto = useMemo(() => (onCal ? planDays(CAL_FROM, CAL_DAYS, matches, fieldUsed, { restAfterMatch, blocked }) : []), [onCal, matches, fieldUsed, restAfterMatch, blocked]);
   const todayDay = weeks.find((d) => d.date === TODAY)!;
 
-  const w: Wellness | null = wellness.sleep && wellness.soreness && wellness.energy ? (wellness as Wellness) : null;
+  // Hälsokollen styr passet: återhämtning och besvär räknas om till ömhet (1 = inte öm, 5 = mycket öm).
+  const hToday = health[TODAY];
+  const w: Wellness | null = hToday ? ({ sleep: hToday.sleep, energy: hToday.energy, soreness: Math.max(6 - hToday.recovery, hToday.pain) } as Wellness) : null;
+  const cycle = useMemo(() => planDays(TODAY, 14, matches, fieldUsed, { restAfterMatch, blocked, overrides }), [matches, fieldUsed, restAfterMatch, blocked, overrides]);
   const suggestion = useMemo(
     () =>
       suggestSession({
@@ -364,6 +373,12 @@ function App() {
             say(t ? `Ändrat till ${DAY_TYPES[t].name.toLowerCase()}.` : "Tillbaka till appens förslag.", () => setOverrides(prev));
           }}
           onOpen={() => pick(date)}
+          showBall={showBall}
+          ball={hasBall(date)}
+          onBall={() => {
+            toggleBall(date);
+            setSheet(null);
+          }}
         />
       ),
     });
@@ -619,12 +634,54 @@ function App() {
     });
   }
 
-  function openWellness() {
+  function openHealth() {
     setSheet({
-      title: "Hur mår du idag?",
-      body: <WellnessForm value={wellness} onChange={setWellness} onDone={() => setSheet(null)} />,
+      title: "Hälsokollen",
+      body: (
+        <HealthForm
+          value={health[TODAY]}
+          onSave={(e) => {
+            setHealth({ ...health, [TODAY]: e });
+            setSheet(null);
+            say(e.pain >= 4 || e.recovery <= 2 ? "Sparat. Dagens pass är lättare." : "Sparat. Passet tar hänsyn till svaren.");
+          }}
+          onSkip={() => setSheet(null)}
+        />
+      ),
     });
   }
+  const hasBall = (date: string) => field.some((f) => f.date === date && f.kind !== "gym") && fieldUsed.some((f) => f.date === date && f.kind !== "gym");
+  function toggleBall(date: string) {
+    const on = hasBall(date);
+    setField(on ? field.filter((f) => !(f.date === date && f.kind !== "gym")) : [...field, { date, intensity: "normal", kind: "team" }]);
+    say(on ? "Handbollsträning borttagen. Passen räknades om." : "Handbollsträning markerad. Passen räknades om.");
+  }
+  function toggleRehab(id: string) {
+    const p = rehab.find((x) => x.id === id)!;
+    const on = !p.done[TODAY];
+    setRehab(rehab.map((x) => (x.id === id ? { ...x, done: { ...x.done, [TODAY]: on } } : x)));
+    if (on) say(`Rehab genomförd: ${p.name}.`);
+  }
+  function openRehab(id: string) {
+    const p = rehab.find((x) => x.id === id)!;
+    setSheet({
+      title: p.name,
+      body: (
+        <RehabDetail
+          p={p}
+          onToggle={() => {
+            toggleRehab(id);
+            setSheet(null);
+          }}
+          onNote={(t) => setRehab((all) => all.map((x) => (x.id === id ? { ...x, notes: { ...x.notes, [TODAY]: t } } : x)))}
+        />
+      ),
+    });
+  }
+  const push = (s: Screen) => {
+    backTo.current = screen === "anpassa" || screen === "skador" || screen === "rehab" || screen === "profil" ? (screen === "profil" ? "profil" : "idag") : screen;
+    go(s, { keepDay: true });
+  };
 
   function openDemo() {
     setSheet({
@@ -658,8 +715,16 @@ function App() {
             setFresh(v);
             setDone([]);
             setMine(v ? [] : SEED_MINE);
+            setHealth(v ? {} : seedHealth());
+            setInjuries(v ? [] : seedInjuries());
+            setRehab(v ? [] : seedRehab());
             setExtraMatches([]);
             say(v ? "Visar appen som för en ny användare." : "Exempeldata är tillbaka.");
+          }}
+          rehab={rehab.some((p) => p.active)}
+          onRehab={(v) => {
+            setRehab(v ? seedRehab() : []);
+            say(v ? "Spelaren har nu ett rehabprogram. Det syns under dagens pass." : "Ingen rehab. Rutan försvinner från Idag.");
           }}
           onRole={(r) => {
             setProfile({ ...profile, role: r });
@@ -681,16 +746,18 @@ function App() {
     utveckling: "Utveckling",
     bibliotek: "Bibliotek",
     profil: "Profil",
+    skador: "Skadeuppföljning",
+    rehab: "Rehab",
     om: "Om upplägget",
     laget: team.name || "Laget",
   };
-  const pushed = screen === "anpassa" || screen === "profil";
+  const pushed = screen === "anpassa" || screen === "profil" || screen === "skador" || screen === "rehab";
 
   return (
     <div className="shell">
       <header className="top">
         {pushed ? (
-          <button className="iconbtn" aria-label="Tillbaka" onClick={() => go("idag", { keepDay: screen === "anpassa" })}>
+          <button className="iconbtn" aria-label="Tillbaka" onClick={() => go(screen === "skador" || screen === "rehab" ? backTo.current : "idag", { keepDay: true })}>
             <Icon d={I.back} />
           </button>
         ) : (
@@ -715,7 +782,6 @@ function App() {
             name={profile.name}
             day={day}
             todayDay={todayDay}
-            week={weeks.slice(7, 14)}
             selected={selected}
             onSelect={(d) => {
               setSelected(d);
@@ -723,12 +789,18 @@ function App() {
             }}
             workout={workout}
             progress={progress}
-            done={done.length}
             items={items}
             minutes={suggestion.minutes}
-            wellness={wellness}
-            quickWellness={(k) => setWellness(wellness.sleep === QUICK_WELLNESS[k].w.sleep && wellness.energy === QUICK_WELLNESS[k].w.energy && wellness.soreness === QUICK_WELLNESS[k].w.soreness ? {} : QUICK_WELLNESS[k].w)}
-            onWellness={openWellness}
+            cycle={cycle}
+            showBall={showBall}
+            health={health[TODAY]}
+            onHealth={openHealth}
+            rehab={rehab}
+            onRehabToggle={toggleRehab}
+            onRehabOpen={openRehab}
+            onRehabManage={() => push("rehab")}
+            injuries={injuries}
+            onInjuries={() => push("skador")}
             nextMatch={[...matches].sort((a, b) => a.date.localeCompare(b.date)).find((m) => m.date >= TODAY) ?? null}
             fresh={fresh}
             onStart={startWorkout}
@@ -740,6 +812,9 @@ function App() {
         )}
         {screen === "anpassa" && (
           <Customize
+            showBall={showBall}
+            ball={hasBall(day.date)}
+            onBall={() => toggleBall(day.date)}
             day={day}
             suggestion={suggestion}
             items={items}
@@ -803,7 +878,7 @@ function App() {
                     onField={(f) => {
                       setField([...field, f]);
                       setSheet(null);
-                      say(f.kind === "gym" ? "Eget gympass inlagt." : "Planträning inlagd.");
+                      say(f.kind === "gym" ? "Eget gympass inlagt." : "Handbollsträning inlagd.");
                     }}
                   />
                 ),
@@ -833,7 +908,7 @@ function App() {
           />
         )}
         {screen === "klar" && summary && <Done s={summary} week={done.length} onProgress={() => go("utveckling")} onHome={() => { setSummary(null); go("idag"); }} />}
-        {screen === "utveckling" && <Progress sessions={sessions} heat={heat} goal={goal} fresh={fresh} onStart={() => go("idag")} onGoal={() => go("profil")} />}
+        {screen === "utveckling" && <Progress health={health} sessions={sessions} heat={heat} goal={goal} fresh={fresh} onStart={() => go("idag")} onGoal={() => go("profil")} />}
         {screen === "bibliotek" && (
           <Library
             admin={isCoach}
@@ -869,10 +944,16 @@ function App() {
             onCoachView={() =>
               setSheet({
                 title: "Det här ser tränaren",
-                body: <Coach profile={profile} done={done.length} team={team.name} />,
+                body: <Coach profile={profile} done={done.length} team={team.name} rehab={rehab} />,
               })
             }
             stats={stats}
+            showBall={showBall}
+            setShowBall={setShowBall}
+            onInjuries={() => push("skador")}
+            onRehab={() => push("rehab")}
+            injuries={injuries.filter((i) => !i.archived).length}
+            rehabCount={rehab.filter((p) => p.active).length}
             goal={goal}
             setGoal={setGoal}
             onRole={() => {
@@ -884,8 +965,10 @@ function App() {
           />
         )}
         {screen === "om" && <Concept />}
+        {screen === "skador" && <InjuryScreen injuries={injuries} setInjuries={setInjuries} say={say} openSheet={(title, body) => setSheet({ title, body })} closeSheet={() => setSheet(null)} />}
+        {screen === "rehab" && <RehabScreen programs={rehab} setPrograms={setRehab} say={say} openSheet={(title, body) => setSheet({ title, body })} closeSheet={() => setSheet(null)} />}
         {screen === "laget" && (
-          <Coach profile={{ ...profile, name: "Alex" }} done={done.length} team={team.name}>
+          <Coach profile={{ ...profile, name: "Alex" }} done={done.length} team={team.name} rehab={rehab}>
             <CoachTemplates templates={coachT} setTemplates={setCoachT} members={["Alex", "Vera", "Sam"]} />
             <h3>Lagets inställningar</h3>
             <div className="glass card">
@@ -1006,7 +1089,7 @@ function WeekStrip({ week, selected, onPick }: { week: MdDay[]; selected: string
           <span className="wd">{WD[i]}</span>
           <span className={d.date === TODAY ? "dn today" : "dn"}>{Number(d.date.slice(8))}</span>
           {d.blocked ? <span className="md blocked">✕</span> : <span className={d.overridden ? "ovr" : undefined}><Md day={d} /></span>}
-          <span className="dot" style={{ opacity: d.field ? (d.field === "hard" ? 1 : 0.45) : 0 }} />
+          <span className="bslot">{d.field && showBallGlobal ? <Ball size={12} /> : null}</span>
         </button>
       ))}
     </div>
@@ -1017,17 +1100,22 @@ function Home(props: {
   name: string;
   day: MdDay;
   todayDay: MdDay;
-  week: MdDay[];
   selected: string;
   onSelect: (d: string) => void;
   workout: WorkoutState | null;
   progress: { done: number; total: number } | null;
-  done: number;
   items: Prescription[];
   minutes: number;
-  wellness: Partial<Wellness>;
-  quickWellness: (k: keyof typeof QUICK_WELLNESS) => void;
-  onWellness: () => void;
+  cycle: MdDay[];
+  showBall: boolean;
+  health?: HealthEntry;
+  onHealth: () => void;
+  rehab: RehabProgram[];
+  onRehabToggle: (id: string) => void;
+  onRehabOpen: (id: string) => void;
+  onRehabManage: () => void;
+  injuries: Injury[];
+  onInjuries: () => void;
   nextMatch: MatchInput | null;
   fresh: boolean;
   onStart: () => void;
@@ -1039,12 +1127,7 @@ function Home(props: {
   const { day, workout } = props;
   const hour = new Date().getHours();
   const hello = hour < 10 ? "God morgon" : hour < 18 ? "Hej" : "God kväll";
-  const planned = props.week.filter((d) => d.session).length;
   const isToday = day.date === TODAY;
-  const quick = (Object.keys(QUICK_WELLNESS) as (keyof typeof QUICK_WELLNESS)[]).find(
-    (k) => props.wellness.sleep === QUICK_WELLNESS[k].w.sleep && props.wellness.energy === QUICK_WELLNESS[k].w.energy && props.wellness.soreness === QUICK_WELLNESS[k].w.soreness,
-  );
-  const custom = !quick && props.wellness.sleep && props.wellness.energy && props.wellness.soreness;
   const names = props.items.map((p) => getExercise(p.slug)?.name).filter(Boolean) as string[];
 
   return (
@@ -1064,11 +1147,7 @@ function Home(props: {
           <Icon d={I.chev} />
         </button>
       )}
-      <div className="weekhead">
-        <span>Veckan</span>
-        <span className="small muted">{props.done} av {planned} pass klara</span>
-      </div>
-      <WeekStrip week={props.week} selected={props.selected} onPick={props.onSelect} />
+      <MatchCycle days={props.cycle} selected={props.selected} onPick={props.onSelect} onCalendar={props.onCalendar} showBall={props.showBall} md={(d) => <Md day={d} />} />
 
       {workout && props.progress ? (
         <section className="glass hero live">
@@ -1103,31 +1182,9 @@ function Home(props: {
         </section>
       )}
 
-      {day.session && !workout && (
-        <section className="glass card feel">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <b>Hur känns kroppen?</b>
-            <button className="more" style={{ padding: 0 }} onClick={props.onWellness}>{custom ? "Ifyllt ✓" : "Mer exakt"}</button>
-          </div>
-          <div className="feelrow">
-            {(Object.keys(QUICK_WELLNESS) as (keyof typeof QUICK_WELLNESS)[]).map((k) => (
-              <button key={k} aria-pressed={quick === k} onClick={() => props.quickWellness(k)}>
-                <span aria-hidden>{QUICK_WELLNESS[k].emoji}</span> {QUICK_WELLNESS[k].label}
-              </button>
-            ))}
-          </div>
-          <p className="small faint" style={{ margin: "8px 0 0" }}>{quick || custom ? "Passet är anpassat efter dagsformen." : "Frivilligt. Privat, delas aldrig med tränaren."}</p>
-        </section>
-      )}
-
-      <button className="glass row tap" style={{ marginTop: 10 }} onClick={props.onCalendar}>
-        <span className="md" style={{ ["--c" as string]: TYPE_COLOR.match }}>MD</span>
-        <span className="grow">
-          <span className="eyebrow">Nästa match</span>
-          <b>{props.nextMatch ? `${props.nextMatch.opponent} · ${daysBetween(TODAY, props.nextMatch.date) === 0 ? "idag" : `om ${daysBetween(TODAY, props.nextMatch.date)} d`}` : "Ingen match inlagd"}</b>
-        </span>
-        <Icon d={I.chev} />
-      </button>
+      <RehabCard programs={props.rehab} onToggle={props.onRehabToggle} onOpen={props.onRehabOpen} onManage={props.onRehabManage} />
+      <HealthCard entry={props.health} onOpen={props.onHealth} />
+      <InjuryNudge injuries={props.injuries} onOpen={props.onInjuries} />
 
       {workout ? (
         <Dock>
@@ -1144,46 +1201,10 @@ function Home(props: {
   );
 }
 
-function WellnessForm({ value, onChange, onDone }: { value: Partial<Wellness>; onChange: (w: Partial<Wellness>) => void; onDone: () => void }) {
-  const [v, setV] = useState(value);
-  return (
-    <>
-      <div style={{ display: "grid", gap: 14 }}>
-        {(
-          [
-            ["sleep", "Sömn", "1 = dåligt, 5 = bra"],
-            ["energy", "Energi", "1 = tom, 5 = pigg"],
-            ["soreness", "Ömhet", "1 = inte öm, 5 = mycket öm"],
-          ] as const
-        ).map(([k, label, hint]) => (
-          <div key={k}>
-            <span style={{ fontWeight: 600 }}>{label}</span> <span className="small faint">{hint}</span>
-            <div className="scale">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} aria-pressed={v[k] === n} onClick={() => setV({ ...v, [k]: v[k] === n ? undefined : n })}>
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        <p className="small faint" style={{ margin: 0 }}>Privat. Delas aldrig, inte heller med tränaren.</p>
-      </div>
-      <button
-        className="btn red lg"
-        style={{ marginTop: 16 }}
-        onClick={() => {
-          onChange(v);
-          onDone();
-        }}
-      >
-        Spara
-      </button>
-    </>
-  );
-}
-
 function Customize(props: {
+  showBall: boolean;
+  ball: boolean;
+  onBall: () => void;
   day: MdDay;
   suggestion: ReturnType<typeof suggestSession>;
   items: Prescription[];
@@ -1215,7 +1236,7 @@ function Customize(props: {
       <h1 style={{ color: day.type === "rest" ? "var(--muted)" : TYPE_COLOR[day.type] }}>{DAY_TYPES[day.type].name}</h1>
       <div className="chips" style={{ marginTop: 8 }}>
         {day.opponents.length > 0 && <span className="tag">{day.opponents.join(" · ")}</span>}
-        {day.field && <span className="tag">Planträning ({intensityName(day.field)})</span>}
+        {day.field && <span className="tag">Handbollsträning ({intensityName(day.field)})</span>}
         {day.plannedGym && <span className="tag">Eget gympass</span>}
         {day.overridden && <span className="tag">Egen passtyp</span>}
       </div>
@@ -1229,6 +1250,16 @@ function Customize(props: {
         )}
       </div>
       {showNotes && notes.map((n) => <p key={n} className="notice" style={{ margin: "0 0 8px" }}>{n}</p>)}
+      {props.showBall && day.type !== "match" && (
+        <label className="toggle balltoggle">
+          <Ball size={22} />
+          <span className="grow">
+            <b>Handbollsträning den här dagen</b>
+            <span className="small muted">Frivilligt. Passet anpassas efter träningen.</span>
+          </span>
+          <input type="checkbox" role="switch" checked={props.ball} onChange={props.onBall} />
+        </label>
+      )}
       {props.little !== null && (
         <button className="chip" style={{ marginTop: 8 }} aria-pressed={props.little} onClick={() => props.setLittle(!props.little)}>
           {props.little ? "✓ " : ""}Jag spelade lite eller inte alls igår
@@ -1342,7 +1373,7 @@ function dayLine(d: MdDay): string {
   const parts: string[] = [];
   if (d.opponents.length) parts.push(d.opponents.join(" · "));
   if (d.blocked) parts.push("Kan inte träna");
-  if (d.field) parts.push(`Planträning, ${intensityName(d.field)}`);
+  if (d.field && showBallGlobal) parts.push(`Handbollsträning, ${intensityName(d.field)}`);
   if (d.plannedGym) parts.push("Eget gympass");
   if (d.overridden) parts.push("Egen passtyp");
   return parts.join(" · ");
@@ -1454,6 +1485,7 @@ function Calendar(props: { days: MdDay[]; fresh: boolean; onPick: (d: string) =>
                     {d.blocked ? <span className="md blocked">✕</span> : <span className={d.overridden ? "ovr" : undefined}><Md day={d} /></span>}
                     <b style={{ color: d.type === "rest" ? "var(--faint)" : undefined }}>{d.blocked ? "Ingen träning" : d.type === "rest" ? "Inget gympass" : DAY_TYPES[d.type].name}</b>
                     {DAY_TYPES[d.type].minutes && !d.blocked && <span className="small faint">{DAY_TYPES[d.type].minutes}</span>}
+                    {d.field && showBallGlobal && <span style={{ marginLeft: "auto" }}><Ball size={16} /></span>}
                   </span>
                   {line && <span className="small muted clamp1">{line}</span>}
                 </span>
@@ -1483,7 +1515,7 @@ function Calendar(props: { days: MdDay[]; fresh: boolean; onPick: (d: string) =>
                 >
                   <span className="mnum">{Number(date.slice(8))}</span>
                   {d && (d.blocked ? <span className="mtag blocked">✕</span> : d.type !== "rest" && <span className={`mtag${d.overridden ? " ovr" : ""}`} style={{ ["--c" as string]: TYPE_COLOR[d.type] }}>{d.label}</span>)}
-                  {d?.field && <span className="mdot" style={{ opacity: d.field === "hard" ? 1 : 0.5 }} />}
+                  {d?.field && showBallGlobal && <span className="mball"><Ball size={11} /></span>}
                 </button>
               );
             })}
@@ -1538,10 +1570,10 @@ function Calendar(props: { days: MdDay[]; fresh: boolean; onPick: (d: string) =>
             {l}
           </span>
         ))}
-        {view !== "ar" && (
+        {view !== "ar" && showBallGlobal && (
           <span>
-            <i className="dotlg" />
-            Planträning
+            <Ball size={12} />
+            Handbollsträning
           </span>
         )}
       </div>
@@ -1565,7 +1597,7 @@ function MonthSummary({ days, onPick }: { days: MdDay[]; onPick: (d: string) => 
       <div className="kpis" style={{ margin: "12px 0" }}>
         <div className="glass"><b>{matches.length}</b><span>matcher</span></div>
         <div className="glass"><b>{pass}</b><span>gympass</span></div>
-        <div className="glass"><b>{days.filter((d) => d.field).length}</b><span>planträningar</span></div>
+        <div className="glass"><b>{days.filter((d) => d.field).length}</b><span>handbollsträningar</span></div>
       </div>
       {matches.length > 0 && (
         <div className="list">
@@ -1605,7 +1637,7 @@ function AddForm({ onMatch, onField }: { onMatch: (m: MatchInput) => void; onFie
         {(
           [
             ["match", "Match"],
-            ["field", "Planträning"],
+            ["field", "Handboll"],
             ["gym", "Gympass"],
           ] as const
         ).map(([k, l]) => (
@@ -1968,7 +2000,7 @@ function LiftChart({ values, unit, weeks }: { values: number[]; unit: string; we
   );
 }
 
-function Progress(props: { sessions: DoneEntry[]; heat: (MdDay & { done: boolean })[]; goal: number; fresh: boolean; onStart: () => void; onGoal: () => void }) {
+function Progress(props: { health: HealthLog; sessions: DoneEntry[]; heat: (MdDay & { done: boolean })[]; goal: number; fresh: boolean; onStart: () => void; onGoal: () => void }) {
   const [lift, setLift] = useState(LIFTS[0].key);
   const [period, setPeriod] = useState<8 | 26 | 52>(8);
   const { sessions, fresh } = props;
@@ -2062,6 +2094,12 @@ function Progress(props: { sessions: DoneEntry[]; heat: (MdDay & { done: boolean
           </div>
         </>
       )}
+
+      <div className="sechead">
+        <h3 style={{ margin: 0 }}>Hälsokollen</h3>
+        <span className="small muted">14 dagar</span>
+      </div>
+      <HealthHistory log={props.health} />
 
       <div className="sechead">
         <h3 style={{ margin: 0 }}>Senaste 12 veckorna</h3>
@@ -2288,6 +2326,12 @@ function ProfileView(props: {
   onRole: () => void;
   say: (t: string) => void;
   stats: { total: number; streak: number; thisWeek: number };
+  showBall: boolean;
+  setShowBall: (v: boolean) => void;
+  onInjuries: () => void;
+  onRehab: () => void;
+  injuries: number;
+  rehabCount: number;
   goal: number;
   setGoal: (n: number) => void;
 }) {
@@ -2368,6 +2412,17 @@ function ProfileView(props: {
         <SettingRow icon={P.rest} color="#5cc8ff" label="Vilodag efter match" value={rest} onClick={() => edit("Träningen", "traning")} />
         <SettingRow icon={P.shuffle} color="#c9a7ff" label="Variation mellan veckor" value={VARIATION[profile.variation].name} onClick={() => edit("Träningen", "traning")} />
         <SettingRow icon={P.up} color="#9ff0c4" label="Förslag på progression" value={prog} onClick={() => edit("Träningen", "traning")} />
+        <label className="setting">
+          <span className="setico" style={{ ["--c" as string]: "#ff8a3d" }}><Ball size={18} /></span>
+          <span className="grow"><b>Markera handbollsträning</b><span className="small muted">Visar en boll på dagar med träning. Helt frivilligt.</span></span>
+          <input type="checkbox" role="switch" checked={props.showBall} onChange={(e) => props.setShowBall(e.target.checked)} />
+        </label>
+      </div>
+
+      <p className="grouplabel">Hälsa</p>
+      <div className="group glass">
+        <SettingRow icon="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z" color="#ff5a5f" label="Skadeuppföljning" value={props.injuries ? `${props.injuries} aktiv${props.injuries > 1 ? "a" : ""} · smärta 0–10 varje dag` : "Följ en skada med smärtskala 0–10"} onClick={props.onInjuries} />
+        <SettingRow icon="M4 12h4l2-5 4 10 2-5h4" color="#9ff0c4" label="Rehab" value={props.rehabCount ? `${props.rehabCount} aktivt program · du styr delningen` : "Lägg in program från sjukgymnast eller fystränare"} onClick={props.onRehab} />
       </div>
 
       <p className="grouplabel">Notiser</p>
@@ -2396,7 +2451,8 @@ function ProfileView(props: {
         <div>
           <span className="small" style={{ color: "#ff8592", fontWeight: 700 }}>Delas aldrig</span>
           <ul>
-            <li>✕ Mående och sömn</li>
+            <li>✕ Hälsokollen och skador</li>
+            <li>✕ Rehab, om du inte delar</li>
             <li>✕ Vikter och anteckningar</li>
           </ul>
         </div>
@@ -2537,6 +2593,8 @@ function DemoPanel(props: {
   onGap: (g: number) => void;
   onOnline: (v: boolean) => void;
   onFresh: (v: boolean) => void;
+  rehab: boolean;
+  onRehab: (v: boolean) => void;
   onRole: (r: "spelare" | "tranare") => void;
   onClose: () => void;
 }) {
@@ -2557,6 +2615,14 @@ function DemoPanel(props: {
           <button aria-pressed={props.fresh} onClick={() => props.onFresh(true)}>Ny användare</button>
         </div>
         <p className="small faint" style={{ margin: 0 }}>Ny användare visar de tomma lägena.</p>
+      </div>
+      <div className="field">
+        <label>Rehab</label>
+        <div className="seg">
+          <button aria-pressed={props.rehab} onClick={() => props.onRehab(true)}>Har rehab</button>
+          <button aria-pressed={!props.rehab} onClick={() => props.onRehab(false)}>Ingen rehab</button>
+        </div>
+        <p className="small faint" style={{ margin: 0 }}>Utan rehab syns ingen rehabruta alls på Idag.</p>
       </div>
       <div className="field">
         <label>Matchschema</label>
@@ -2587,7 +2653,9 @@ function DemoPanel(props: {
 }
 
 // ------------------------------------------------------------------ Tränare
-function Coach({ profile, done, team, children }: { profile: Profile; done: number; team: string; children?: ReactNode }) {
+function Coach({ profile, done, team, children, rehab = [] }: { profile: Profile; done: number; team: string; children?: ReactNode; rehab?: RehabProgram[] }) {
+  // Tränaren ser bara rehabprogram som spelaren själv valt att dela.
+  const sharedRehab = rehab.filter((p) => p.active && p.share);
   const rows = [
     { name: profile.name, sessions: 3 + done, focus: [profile.main, ...profile.complements] as FocusKey[] },
     { name: "Vera", sessions: 2, focus: ["underkropp", "rorlighet"] as FocusKey[] },
@@ -2607,6 +2675,15 @@ function Coach({ profile, done, team, children }: { profile: Profile; done: numb
             <div className="chips" style={{ marginTop: 8 }}>
               {r.focus ? r.focus.map((f, i) => <span key={f} className={i === 0 ? "tag focus" : "tag"}>{FOCUS[f].name}</span>) : <span className="small faint">Delar inte fokus</span>}
             </div>
+            {r.name === profile.name &&
+              sharedRehab.map((p) => {
+                const planned = Array.from({ length: 7 }, (_, i) => addDays(TODAY, -i)).filter((d) => p.days.includes((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
+                return (
+                  <p key={p.id} className="small muted" style={{ margin: "8px 0 0" }}>
+                    <b style={{ color: "#9ff0c4" }}>Rehab delad:</b> {p.name} · {planned.filter((d) => p.done[d]).length} av {planned.length} gjorda senaste veckan
+                  </p>
+                );
+              })}
           </div>
         ))}
       </div>

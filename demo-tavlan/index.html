@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAMEPLAN GYM – test A: Tavlan</title>
+<meta name="claude:search" content="Testversion A av en gymapp för handbollsspelare, byggd kring matchcykeln med MD-dagar. Ljus, tryckt stil som en tränares taktiktavla med stor typografi, flikar överst och ett fokusläge där man loggar en övning i taget. Innehåller dagsplan, kalender, övningsbank, egna pass, utveckling och tränarvy. Innehåller hälsokoll, skadeuppföljning med smärta 0–10, rehabprogram, handbollsträningar i kalendern och byt- och slumpknappar i Mina pass.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<style>/*
+VOICE: rak och lugn, som en tränare som skriver på tavlan före passet.
+IDEA: taktiktavlan och matchprogrammet: vitt papper, svart bläck, planlinjer.
+PICTURE: dagens MD-etikett i jättestor stil, och matchcykeln som en tidslinje mellan två matcher.
+COLOUR and TYPE: vitt, svart, signalblått #2340ff, orange och gult för MD-2 och MD-1; Archivo i smal och bred bredd.
+LAYOUT: flikar överst, bred enkel kolumn, fokusläge i helskärm när passet körs.
+*/
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e12);--bg2:light-dark(#f2f3f6,#17191f);--ink:light-dark(#0e0e10,#f4f5f7);--mute:light-dark(#5b5f6b,#a4a9b5);--line:light-dark(#0e0e10,#f4f5f7);--hair:light-dark(#dcdfe6,#2a2d36);--blue:#2340ff;--blue2:light-dark(#2340ff,#6f83ff);--org:#ff5b1f;--yel:#ffd400;--red:#e8002d;--ok:light-dark(#0a7a3d,#5ee09a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
+.cond{font-stretch:70%;font-variation-settings:"wdth" 70}
+.wide{font-variation-settings:"wdth" 118}
+header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:3px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:14px;max-width:1080px;margin:0 auto;padding:10px max(16px,3vw)}
+.logo{font:900 22px/1 Archivo;font-variation-settings:"wdth" 118;letter-spacing:-.01em;white-space:nowrap}
+.logo i{font-style:normal;color:var(--blue2)}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;max-width:1080px;margin:0 auto;padding:0 max(10px,calc(3vw - 6px))}
+.tabs button{flex:none;border:0;background:none;padding:10px 12px 9px;font-weight:700;font-size:15px;color:var(--mute);border-bottom:4px solid transparent;margin-bottom:-3px}
+.tabs button[aria-current=page]{color:var(--ink);border-color:var(--blue)}
+.role{margin-left:auto;display:flex;border:2px solid var(--line);border-radius:999px;padding:2px}
+.role button{border:0;background:none;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px}
+.role button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.live{display:none;align-items:center;gap:8px;border:0;background:var(--blue);color:#fff;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;white-space:nowrap}
+.live.on{display:inline-flex}
+.live b{width:8px;height:8px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+main{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) 80px}
+h1{font:900 clamp(34px,6vw,52px)/1 Archivo;font-variation-settings:"wdth" 70;text-transform:uppercase;margin:0 0 6px;letter-spacing:-.01em}
+h2{font:800 22px/1.1 Archivo;font-variation-settings:"wdth" 80;text-transform:uppercase;margin:34px 0 12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
+.lead{color:var(--mute);margin:0 0 18px;max-width:60ch}
+.md{display:inline-grid;place-items:center;min-width:52px;height:26px;padding:0 8px;border-radius:4px;font:800 14px/1 Archivo;font-variation-settings:"wdth" 80;background:var(--c,var(--bg2));color:var(--t,var(--ink));border:2px solid var(--c,var(--hair))}
+.t-heavy,.t-compensation{--c:var(--ink);--t:var(--bg)}
+.t-power{--c:var(--blue);--t:#fff}
+.t-explosive{--c:var(--org);--t:#fff}
+.t-priming{--c:var(--yel);--t:#0e0e10}
+.t-extra{--c:light-dark(#c9ccd6,#454a57)}
+.t-match{--c:var(--red);--t:#fff}
+.t-recovery{--c:transparent;--t:var(--mute)}
+.t-rest{--c:transparent;--t:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border:2px solid var(--line);background:var(--bg);font-weight:800;border-radius:6px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.ink{background:var(--ink);color:var(--bg)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.ghost{border-color:var(--hair)}
+.btn:disabled{opacity:.4;cursor:default}
+.link{border:0;background:none;padding:6px 0;font-weight:700;color:var(--blue2);text-decoration:underline;text-underline-offset:4px}
+/* affisch */
+.poster{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);border:3px solid var(--line);border-radius:10px;overflow:hidden}
+.poster .big{position:relative;padding:22px 24px 20px;background:var(--c);color:var(--t);min-height:290px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+.poster .big:after{content:"";position:absolute;right:-90px;bottom:-90px;width:260px;height:260px;border:3px solid currentColor;border-radius:50%;opacity:.18}
+.poster .big:before{content:"";position:absolute;right:38px;top:0;bottom:0;width:3px;background:currentColor;opacity:.14}
+.poster .lbl{font:900 clamp(92px,17vw,168px)/.82 Archivo;font-variation-settings:"wdth" 62;letter-spacing:-.02em}
+.poster .kick{font-weight:700;font-size:14px;opacity:.85}
+.poster .nm{font:800 26px/1.05 Archivo;font-variation-settings:"wdth" 80;text-transform:uppercase}
+.poster .side{padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.poster ol{margin:0;padding:0;list-style:none;display:grid;gap:0}
+.poster li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--hair)}
+.poster li .n{font-weight:900;color:var(--blue2)}
+.poster li span{display:block;font-size:13px;color:var(--mute)}
+.note{font-size:14px;padding:10px 12px;border-left:4px solid var(--org);background:var(--bg2)}
+.pillrow{display:flex;gap:6px;flex-wrap:wrap}
+.pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;border:2px solid var(--hair)}
+/* mående */
+.well{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border-top:3px solid var(--line);padding-top:14px}
+.well b{display:block;font-size:15px}
+.well small{color:var(--mute);font-size:13px}
+.dots{display:flex;gap:4px;margin-top:6px}
+.dots button{flex:1;height:40px;border:2px solid var(--hair);background:var(--bg);border-radius:4px;font-weight:800}
+.dots button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* tidslinje */
+.cycle{position:relative;border-top:3px solid var(--line)}
+.dayrow{display:grid;grid-template-columns:86px 74px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:12px 4px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left}
+.dayrow:hover{background:var(--bg2)}
+.dayrow[aria-current=date]{background:var(--bg2);box-shadow:inset 6px 0 0 var(--blue)}
+.dayrow .d{font-weight:800;font-size:15px;line-height:1.15}
+.dayrow .d span{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.dayrow .w b{display:block;font-weight:700}
+.dayrow .w span{font-size:13px;color:var(--mute)}
+.dayrow .r{font-size:13px;color:var(--mute);text-align:right;white-space:nowrap}
+.dayrow.match{background:light-dark(#fff1f3,#2a1217)}
+.done{color:var(--ok);font-weight:800}
+.weekhead{font:800 13px Archivo;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);padding:18px 4px 6px;border-bottom:3px solid var(--line)}
+/* paneler */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.box{border:2px solid var(--line);border-radius:8px;padding:16px}
+.box.soft{border-color:var(--hair)}
+.card{display:block;width:100%;text-align:left;border:2px solid var(--hair);background:var(--bg);border-radius:8px;padding:14px 16px}
+.card:hover{border-color:var(--line)}
+.card b{display:block;font-size:18px;margin:6px 0 2px}
+.card span.s{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:light-dark(#e6eaff,#1f2550);color:var(--blue2)}
+.seg{display:inline-flex;border:2px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:none;padding:9px 16px;font-weight:800;font-size:14px}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid var(--hair);background:var(--bg);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px}
+.chip[aria-pressed=true]{border-color:var(--blue);background:var(--blue);color:#fff}
+.field{display:grid;gap:6px;margin-bottom:14px}
+.field>label,.field>.l{font-weight:800;font-size:14px}
+.in{height:46px;border:2px solid var(--hair);border-radius:6px;background:var(--bg);padding:0 12px;width:100%;font-size:16px}
+.in:focus{border-color:var(--blue)}
+textarea.in{height:80px;padding:10px 12px;resize:vertical}
+/* övningsbank */
+.bank{display:grid;grid-template-columns:220px minmax(0,1fr);gap:26px;align-items:start}
+.idx{position:sticky;top:120px;display:grid;border-top:3px solid var(--line)}
+.idx button{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--hair);background:none;padding:10px 4px;text-align:left;font-weight:700}
+.idx button[aria-pressed=true]{color:var(--blue2);box-shadow:inset 4px 0 0 var(--blue);padding-left:12px}
+.exrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--hair);background:none;padding:12px 4px;text-align:left}
+.exrow:hover{background:var(--bg2)}
+.exrow b{font-weight:700}
+.exrow span{display:block;font-size:13px;color:var(--mute)}
+.lvl{font-size:12px;font-weight:800;color:var(--mute);white-space:nowrap}
+.grp{font:800 13px Archivo;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 0;padding-bottom:6px;border-bottom:3px solid var(--line)}
+/* utveckling */
+.kpi{border-top:3px solid var(--line);padding-top:10px}
+.kpi .v{font:900 clamp(40px,7vw,64px)/1 Archivo;font-variation-settings:"wdth" 66}
+.kpi .v small{font-size:.4em;font-weight:700}
+.kpi p{margin:4px 0 0;font-size:14px;color:var(--mute)}
+.fig{position:relative;height:240px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:70px minmax(0,1fr) 28px;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:18px;background:var(--c,var(--ink));border-radius:2px}
+.bar em{font-style:normal;font-weight:800;text-align:right}
+/* lag */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--hair);font-size:15px;vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);border-bottom:3px solid var(--line)}
+td.n{text-align:right;font-weight:800}
+.spark{display:inline-flex;gap:3px;align-items:flex-end;height:22px}
+.spark i{width:9px;background:var(--blue);border-radius:1px}
+/* ark (sheet) */
+.ov{position:fixed;inset:0;z-index:40;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end}
+.ov>.panel{width:min(520px,100%);height:100%;overflow:auto;background:var(--bg);border-left:3px solid var(--line);padding:20px 22px 40px}
+.panel h3{font:900 30px/1 Archivo;font-variation-settings:"wdth" 70;text-transform:uppercase;margin:12px 0 8px}
+.x{border:2px solid var(--line);background:var(--bg);border-radius:6px;height:40px;padding:0 14px;font-weight:800}
+.it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hair)}
+.it .n{font-weight:900;color:var(--blue2)}
+.it span{display:block;font-size:13px;color:var(--mute)}
+.edit{display:grid;gap:10px;padding:10px 0 14px 38px;border-bottom:1px solid var(--hair)}
+.step{display:inline-flex;align-items:center;border:2px solid var(--hair);border-radius:6px}
+.step button{width:38px;height:38px;border:0;background:none;font-weight:900;font-size:18px}
+.step b{min-width:34px;text-align:center}
+/* fokusläge */
+.focus{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.ftop{display:flex;align-items:center;gap:12px;padding:12px max(16px,3vw);border-bottom:3px solid var(--line)}
+.ftop .t{font-weight:800}
+.ftop .t span{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.prog{display:flex;gap:4px;padding:10px max(16px,3vw) 0}
+.prog button{flex:1;height:8px;border:0;border-radius:2px;background:var(--hair);padding:0}
+.prog button.d{background:var(--ink)}
+.prog button.c{background:var(--blue)}
+.fbody{flex:1;overflow:auto;padding:18px max(16px,3vw) 24px;max-width:760px;width:100%;margin:0 auto}
+.fname{font:900 clamp(34px,8vw,60px)/.95 Archivo;font-variation-settings:"wdth" 66;text-transform:uppercase;margin:6px 0 8px}
+.target{font-size:18px;font-weight:700}
+.srow{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 64px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hair)}
+.srow.cur{background:var(--bg2);margin:0 -10px;padding:10px;border-radius:6px}
+.srow .no{font:900 24px Archivo;font-variation-settings:"wdth" 70;color:var(--mute)}
+.num{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;border:2px solid var(--hair);border-radius:6px;height:52px}
+.num button{height:100%;border:0;background:none;font-size:20px;font-weight:900}
+.num input{border:0;background:none;text-align:center;font-weight:900;font-size:20px;width:100%;height:100%}
+.num small{display:none}
+.chk{height:52px;border:2px solid var(--hair);border-radius:6px;background:var(--bg);font-size:22px;font-weight:900;color:var(--mute)}
+.chk[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.colh{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 64px;gap:10px;font-size:12px;font-weight:800;text-transform:uppercase;color:var(--mute);margin-top:14px}
+.fbot{display:flex;gap:10px;padding:12px max(16px,3vw) calc(12px + env(safe-area-inset-bottom));border-top:3px solid var(--line);align-items:center}
+.fbot .btn.pri{flex:1;min-height:56px;font-size:18px}
+.rest{display:none;align-items:center;gap:12px;padding:10px max(16px,3vw);background:var(--blue);color:#fff;font-weight:800}
+.rest.on{display:flex}
+.rest .tm{font:900 28px Archivo;font-variation-settings:"wdth" 70}
+.rest button{margin-left:auto;border:2px solid #fff;background:none;color:#fff;border-radius:6px;padding:6px 12px;font-weight:800}
+.rpe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.rpe button{height:56px;border:2px solid var(--hair);background:var(--bg);border-radius:6px;font:900 22px Archivo}
+.rpe button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:8px;font-weight:700;max-width:calc(100% - 32px)}
+.empty{border:2px dashed var(--hair);border-radius:8px;padding:20px;text-align:center;color:var(--mute)}
+.sample{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:760px){
+ .poster{grid-template-columns:minmax(0,1fr)}
+ .poster .big{min-height:230px}
+ .well{grid-template-columns:minmax(0,1fr)}
+ .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+ .bank{grid-template-columns:minmax(0,1fr)}
+ .idx{position:static;display:flex;overflow-x:auto;border-top:0;gap:6px}
+ .idx button{flex:none;border:2px solid var(--hair);border-radius:999px;padding:6px 12px}
+ .idx button[aria-pressed=true]{box-shadow:none;border-color:var(--blue);padding-left:12px}
+ .idx button small{display:none}
+ .dayrow{grid-template-columns:62px 64px minmax(0,1fr);gap:10px}
+ .dayrow .r{grid-column:3;text-align:left}
+ .hide-s{display:none}
+ .logo{font-size:17px}
+ .role button{padding:5px 9px;font-size:12px}
+ .live{position:fixed;left:12px;right:12px;bottom:12px;justify-content:center;padding:15px;font-size:15px;box-shadow:0 10px 30px rgb(0 0 0/.3)}
+ .srow,.colh{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 52px;gap:6px}
+ .num{grid-template-columns:30px minmax(0,1fr) 30px}
+}
+/* hälsokollen, skador, rehab, handboll */
+.hc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 22px;border-top:3px solid var(--line);padding-top:14px}
+.hq b{display:block;font-size:15px}
+.ends{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mute);margin-top:4px}
+.hnote{display:grid;gap:4px;margin-top:10px;font-weight:800;font-size:14px}.hnote small{color:var(--mute);font-weight:500}
+.hnote textarea{height:60px}
+.hdone{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:16px;padding:12px 14px;border:2px solid var(--hair);border-radius:8px}
+.hdone b{font-weight:800}.hdone span{font-size:14px;color:var(--mute)}.hdone .hn{display:block;font-style:italic}
+.rehab{margin-top:14px;border:3px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:10px}
+.rtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rtop small{color:var(--mute);font-size:13px}
+.rrow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.rinfo{border:0;background:none;padding:0;text-align:left;flex:1 1 200px}
+.rinfo b{display:block;font-size:17px}.rinfo span{font-size:13px;color:var(--mute)}.rinfo u{color:var(--blue2);font-weight:700;margin-left:4px}
+.rdone[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.rex{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--hair);cursor:pointer}
+.rex input{width:22px;height:22px;margin-top:2px}.rex b{display:block}.rex span span{font-size:13px;color:var(--mute)}
+.rfx{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid var(--hair)}.rfx .in{height:42px}
+.inj{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-left:5px solid var(--red);background:var(--bg2);border-radius:0 8px 8px 0}
+.inj b{display:block}.inj span{font-size:13px;color:var(--mute)}.inj.ok{border-color:var(--ok)}.inj.ok b{display:inline}
+.injb{display:flex;gap:6px;flex-wrap:wrap}
+.pain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.pain button{height:52px;border:2px solid var(--hair);background:var(--bg);border-radius:6px;font:900 20px Archivo}
+.pain button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.hcard .hhead{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.hname{display:block;font:900 22px/1.05 Archivo;font-variation-settings:"wdth" 75;text-transform:uppercase}
+.hcard .s{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.hcard.paused{opacity:.7}
+.spk{display:block;width:100%;height:auto;margin-top:6px}
+.hgraph{border-top:3px solid var(--line);padding-top:8px}.hgraph b{margin-right:8px}.hgraph small{color:var(--mute);font-size:12px}
+.loglist{display:grid;border-top:1px solid var(--hair)}
+.loglist>div{display:grid;grid-template-columns:96px 54px minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--hair);font-size:14px}
+.loglist>div>span:first-child{color:var(--mute)}
+.remind{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800}.remind .in{height:36px;width:auto;padding:0 8px}
+h3.sub{font:800 15px Archivo;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 6px}
+.pill.ball,.ballm{display:inline-flex;align-items:center;gap:5px}
+.dayrow .w .ballm,.ballm{font-size:12px;font-weight:800;color:#fff;line-height:1.5;background:var(--blue);border-radius:999px;padding:2px 9px 2px 6px}
+.dayrow .w .mk{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.dayrow .w .mk .opp{font-size:13px;font-weight:800;color:var(--red)}
+.dayrow .w .mk .done{font-size:13px}
+.cycle.compact .dayrow{padding:7px 4px}
+.cycle.compact .dayrow .w>span:not(.mk){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exed{grid-template-columns:28px minmax(0,1fr) auto}
+.rowbtns{display:flex;gap:6px}
+.rb{min-height:40px;padding:0 12px;border:2px solid var(--hair);background:var(--bg);border-radius:6px;font-weight:800;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+.rb[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.rb.dice{padding:0 10px}
+.rb.dice:active svg{transform:rotate(90deg)}
+.exed.flash{animation:flash 1.2s}
+@keyframes flash{0%{background:light-dark(#e6eaff,#1f2550)}100%{background:transparent}}
+.swapl{padding:0 0 10px 38px;border-bottom:1px solid var(--hair)}.swapl .grp{margin-top:10px}
+@media(max-width:760px){
+ .hc{grid-template-columns:minmax(0,1fr);gap:12px}
+ .hc .dots button{height:36px}
+ .cycle.compact .dayrow .r{display:none}
+ .cycle.compact .dayrow .w .mk{margin-top:2px}
+ .exed{grid-template-columns:28px minmax(0,1fr)}
+ .exed .rowbtns{grid-column:2}
+ .rowbtns .rb{flex:1}.rowbtns .rb.dice{flex:0 0 52px}
+ .swapl{padding-left:0}
+ .loglist>div{grid-template-columns:84px 44px minmax(0,1fr)}
+ .rdone{width:100%}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="hrow">
+  <div class="logo">GAMEPLAN <i>GYM</i></div>
+  <button class="live" id="live" data-a="resume"><b></b><span id="livet">Pass pågår</span></button>
+  <div class="role" role="group" aria-label="Visa som">
+   <button data-a="role" data-v="spelare" id="r-sp">Spelare</button>
+   <button data-a="role" data-v="tranare" id="r-tr">Tränare</button>
+  </div>
+ </div>
+ <nav class="tabs" id="tabs" aria-label="Huvudmeny"></nav>
+</header>
+<main id="main"><p>Laddar GAMEPLAN GYM…</p></main>
+<div id="layer"></div>
+<script>
+/* ===== Gemensam kärna: övningsbank, MD-plan och passförslag ===== */
+const EX = [{"slug": "upphopp-landning", "name": "Upphopp med stillastående landning", "category": "explosivt", "pattern": "hopp", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Hoppa rakt upp med armpendel. Landa mjukt på båda fötterna och stå still i två sekunder.", "mistakes": ["Knäna faller inåt vid landning", "Landar på hälarna", "Stressar till nästa hopp"], "why": "Bygger hoppkraft och lär kroppen att landa säkert – grunden innan du hoppar mer."}, {"slug": "boxhopp", "name": "Hopp upp på låda", "category": "explosivt", "pattern": "hopp", "needs": "gym", "level": 1, "unit": "reps", "loadable": false, "instruction": "Hoppa upp på en låda och landa mjukt i halv knäböj. Kliv ner – hoppa inte ner.", "mistakes": ["För hög låda så att du landar i djup böj", "Hoppar ner"], "why": "Explosiv kraft med mjuk landning och lite belastning på kroppen."}, {"slug": "enbenshopp-framat", "name": "Enbenshopp framåt med landning", "category": "explosivt", "pattern": "hopp", "needs": "kroppsvikt", "level": 2, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Hoppa framåt från ett ben och landa på samma ben. Håll landningen stilla i två sekunder.", "mistakes": ["Knät faller inåt", "Höften vrids", "Landar med rakt knä"], "why": "Liknar avstampet i hoppskott och genombrott, och stärker knäkontrollen."}, {"slug": "sidohopp-skater", "name": "Sidohopp (skater)", "category": "explosivt", "pattern": "hopp", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Hoppa i sidled från ett ben till det andra och landa mjukt med knät över foten.", "mistakes": ["Knät faller inåt", "Landar stelt"], "why": "Tränar sidledes kraft och inbromsning, som i försvarsförflyttningar och finter."}, {"slug": "depth-jump", "name": "Nedhopp med upphopp", "category": "explosivt", "pattern": "hopp", "needs": "gym", "level": 3, "unit": "reps", "loadable": false, "instruction": "Kliv ner från en låg låda (30–40 cm) och hoppa direkt upp så snabbt du kan när fötterna nuddar golvet.", "mistakes": ["För hög låda", "Lång markkontakt", "Knäna faller inåt"], "why": "Tränar reaktiv kraft – snabbheten i avstampet. Bara för den som har god landningsteknik."}, {"slug": "mb-brostkast", "name": "Medicinbollskast från bröstet", "category": "explosivt", "pattern": "kast", "needs": "gym", "level": 1, "unit": "reps", "loadable": false, "instruction": "Kasta en lätt medicinboll (2–4 kg) så hårt du kan mot en vägg från bröstet, med ett steg framåt.", "mistakes": ["Kastar bara med armarna", "För tung boll"], "why": "Explosiv kraft genom hela kroppen, från benen till händerna."}, {"slug": "mb-rotationskast", "name": "Medicinbollskast med rotation", "category": "explosivt", "pattern": "kast", "needs": "gym", "level": 2, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Stå i sidled mot en vägg. Vrid från höften och kasta bollen hårt mot väggen. Fånga och upprepa.", "mistakes": ["Vrider bara med armarna", "Låser knäna"], "why": "Samma kedja som i ett skott: kraften startar i benen och höften."}, {"slug": "mb-overhuvud", "name": "Medicinbollskast över huvudet", "category": "explosivt", "pattern": "kast", "needs": "gym", "level": 2, "unit": "reps", "loadable": false, "instruction": "Kasta en lätt boll (1–3 kg) med båda händerna över huvudet mot en vägg eller i golvet, med ett steg framåt.", "mistakes": ["Svankar kraftigt", "För tung boll"], "why": "Tränar bålens del i kaströrelsen utan att belasta kastarmen ensidigt."}, {"slug": "explosiva-armhavningar", "name": "Explosiva armhävningar", "category": "explosivt", "pattern": "kast", "needs": "kroppsvikt", "level": 2, "unit": "reps", "loadable": false, "instruction": "Gör en armhävning så snabbt att händerna lättar från golvet. Landa mjukt.", "mistakes": ["Höften sjunker", "Landar med raka armar"], "why": "Snabb kraft i överkroppen för stötar och passningar under press."}, {"slug": "kettlebell-swing", "name": "Kettlebellsving", "category": "explosivt", "pattern": "snabblyft", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "instruction": "För höften bakåt och svinga klockan till brösthöjd med en kraftig höftsträckning. Armarna bara håller.", "mistakes": ["Lyfter med armarna", "Knäböj i stället för höftfällning", "Rundar ryggen"], "why": "Snabb höftsträckning – samma rörelse som i sprint och upphopp."}, {"slug": "hopp-knaboj-latt", "name": "Hoppknäböj med lätt vikt", "category": "explosivt", "pattern": "snabblyft", "needs": "hemma", "level": 2, "unit": "reps", "loadable": true, "instruction": "Håll lätta hantlar (eller ingen vikt). Gör en kvarts knäböj och hoppa så högt du kan. Landa mjukt.", "mistakes": ["För tung vikt", "Djup böj som gör hoppet långsamt"], "why": "Lär musklerna att utveckla kraft snabbt, som i ett hoppskott."}, {"slug": "frivandning-hang", "name": "Frivändning från knähöjd", "category": "explosivt", "pattern": "snabblyft", "needs": "gym", "level": 3, "unit": "reps", "loadable": true, "instruction": "Från stången strax ovanför knäna: sträck explosivt i höften, dra upp stången och ta emot den på axlarna.", "mistakes": ["Drar med armarna för tidigt", "Tar emot med låga armbågar"], "why": "En av de snabbaste lyften – bygger explosiv kraft genom hela kroppen. Kräver bra teknik."}, {"slug": "speed-clean", "name": "Speed clean", "category": "explosivt", "pattern": "snabblyft", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Frivändning med lätt vikt (ungefär 40–60 % av max) där varje rep går så snabbt som möjligt. Få reps, full vila.", "mistakes": ["För tung vikt så att farten försvinner", "Drar med armarna för tidigt"], "why": "Väcker nervsystemet utan att trötta ut – passar på MD-1 inför matchen."}, {"slug": "trapbar-hopp", "name": "Hopp med trapbar", "category": "explosivt", "pattern": "hopp", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Håll en lätt trapbar (ungefär 20–30 % av max i marklyft) och hoppa så högt du kan. Landa mjukt och stå still innan nästa hopp.", "mistakes": ["För tung vikt", "Landar med raka ben"], "why": "Laddade hopp bygger explosiv kraft i benen, som i upphopp och första steget."}, {"slug": "bandassisterade-hopp", "name": "Accelererade hopp med band", "category": "explosivt", "pattern": "hopp", "needs": "gym", "level": 2, "unit": "reps", "loadable": false, "instruction": "Ett gummiband fäst ovanför dig drar dig uppåt. Hoppa snabbt och högt med kort markkontakt.", "mistakes": ["För långa kontakter med golvet", "Knäna faller inåt"], "why": "Bandet gör att du rör dig snabbare än vanligt – bra för att väcka snabbheten inför match."}, {"slug": "varldens-basta-stretch", "name": "Världens bästa stretch", "category": "rorlighet", "pattern": "rorlighet", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Långt utfall, armbågen ner mot foten, vrid sedan upp armen mot taket. Långsamt.", "mistakes": ["Stressar", "Bakre benet sviktar"], "why": "Öppnar höft, ljumske och bröstrygg på en gång – bra start på varje pass."}, {"slug": "hoftrotation-9090", "name": "Höftrotation 90/90", "category": "rorlighet", "pattern": "rorlighet", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Sitt med båda knäna i 90 grader åt samma håll. Vrid över till andra sidan utan att använda händerna.", "mistakes": ["Lutar bakåt", "Tar hjälp av händerna"], "why": "Rörlig höft ger djupare finter och minskar belastningen på ljumsken."}, {"slug": "brostrygg-rotation", "name": "Bröstryggsrotation i sidoläge", "category": "rorlighet", "pattern": "rorlighet", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Ligg på sidan med knäna böjda. Öppna övre armen bakåt mot golvet och följ med blicken.", "mistakes": ["Knäna glider isär", "Forcerar rörelsen"], "why": "Rörlig bröstrygg ger kastarmen fart utan att axeln tar all belastning."}, {"slug": "vadstretch-vagg", "name": "Vad och fotled mot vägg", "category": "rorlighet", "pattern": "rorlighet", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Foten en bit från väggen, för knät mot väggen utan att hälen lyfter. Gunga lugnt fram och tillbaka.", "mistakes": ["Hälen lyfter", "Knät faller inåt"], "why": "Rörlig fotled ger bättre landningar och djupare knäböj."}, {"slug": "skumrulle", "name": "Skumrulle för ben och rygg", "category": "rorlighet", "pattern": "rorlighet", "needs": "hemma", "level": 1, "unit": "min", "loadable": false, "instruction": "Rulla lugnt över lår, vader och övre rygg. Stanna på ömma punkter några andetag.", "mistakes": ["Rullar för snabbt", "Rullar på ländryggen"], "why": "Ett lugnt sätt att komma i gång och känna efter dagen efter match."}, {"slug": "latt-cykel", "name": "Lätt cykel", "category": "kondition", "pattern": "kondition", "needs": "gym", "level": 1, "unit": "min", "loadable": false, "instruction": "Cykla i lugnt tempo – du ska kunna prata hela tiden.", "mistakes": ["För högt tempo"], "why": "Ökar blodflödet och hjälper återhämtningen utan att belasta lederna."}, {"slug": "promenad-jogg", "name": "Promenad eller lätt jogg", "category": "kondition", "pattern": "kondition", "needs": "kroppsvikt", "level": 1, "unit": "min", "loadable": false, "instruction": "Gå raskt eller jogga mycket lätt. Du ska kunna prata hela tiden.", "mistakes": ["För högt tempo"], "why": "Enkel återhämtning som går att göra var som helst."}, {"slug": "cykelintervaller", "name": "Korta cykelintervaller", "category": "kondition", "pattern": "kondition", "needs": "gym", "level": 2, "unit": "sek", "loadable": false, "instruction": "15 sekunder hårt, 45 sekunder lugnt. Upprepa.", "mistakes": ["För långa intervaller", "För kort vila"], "why": "Bygger förmågan att göra upprepade snabba aktioner – som i en handbollsmatch. Bra kompensationspass."}, {"slug": "utatrotation-band", "name": "Utåtrotation med band", "category": "skadeforebyggande", "pattern": "axel", "needs": "hemma", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Armbågen mot sidan i 90 grader, vrid underarmen utåt mot bandet och tillbaka långsamt.", "mistakes": ["Armbågen glider från kroppen", "Vrider överkroppen", "För hårt band"], "why": "Stärker musklerna som bromsar armen efter ett skott – kastaxelns viktigaste skydd."}, {"slug": "utatrotation-90", "name": "Utåtrotation med armen i 90 grader", "category": "skadeforebyggande", "pattern": "axel", "needs": "hemma", "level": 2, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Överarmen i axelhöjd ut åt sidan, armbågen i 90 grader. Vrid upp underarmen mot bandet och sänk långsamt.", "mistakes": ["Armbågen sjunker", "Axeln åker upp mot örat"], "why": "Tränar axeln i samma läge som i kastet."}, {"slug": "ytw", "name": "Y-T-W på mage", "category": "skadeforebyggande", "pattern": "axel", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Ligg på mage eller lutad framåt. Lyft armarna i formen Y, T och W med tummarna uppåt och skulderbladen bakåt-nedåt.", "mistakes": ["Axlarna åker upp mot öronen", "Svankar för att lyfta högre"], "why": "Lär skulderbladet att röra sig rätt, så att axeln får en stabil bas i kastet."}, {"slug": "armhavning-plus", "name": "Armhävning plus", "category": "skadeforebyggande", "pattern": "axel", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "I armhävningsläge med raka armar: sänk bröstet lite genom att föra ihop skulderbladen, tryck sedan isär dem så långt det går.", "mistakes": ["Böjer armarna", "Höften sjunker"], "why": "Stärker muskeln som håller skulderbladet mot bröstkorgen (serratus)."}, {"slug": "sovarstretch", "name": "Sovarstretch", "category": "skadeforebyggande", "pattern": "axel", "needs": "kroppsvikt", "level": 1, "unit": "sek", "perSide": true, "loadable": false, "instruction": "Ligg på kastarmens sida med armen i 90 grader framför dig. Tryck försiktigt ner underarmen mot golvet med andra handen.", "mistakes": ["Trycker så att det gör ont", "Rullar bakåt med kroppen"], "why": "Kastare tappar ofta inåtrotation i kastaxeln. Stretchen hjälper att behålla den."}, {"slug": "enbensknaboj", "name": "Enbensknäböj mot stol", "category": "skadeforebyggande", "pattern": "landning", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Stå på ett ben framför en stol. Sätt dig långsamt ner mot stolen med knät rakt över foten och res dig.", "mistakes": ["Knät faller inåt", "Höften sjunker åt sidan", "Faller ner på stolen"], "why": "Knät i linje med foten är det viktigaste för att undvika knäskador i finter och landningar."}, {"slug": "partnerputt-landning", "name": "Landning med knäkontroll", "category": "skadeforebyggande", "pattern": "landning", "needs": "kroppsvikt", "level": 2, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Hoppa framåt och landa på ett ben. Fånga landningen med böjt knä rakt över foten och håll i tre sekunder.", "mistakes": ["Landar med rakt knä", "Knät faller inåt", "Överkroppen vrids"], "why": "Landningar efter hoppskott är vanliga skadetillfällen i handboll. Kontroll här skyddar korsbandet."}, {"slug": "nordic-hamstring", "name": "Nordic hamstring", "category": "skadeforebyggande", "pattern": "baksida", "needs": "kroppsvikt", "level": 2, "unit": "reps", "loadable": false, "instruction": "Stå på knä med fötterna fasthållna. Fall långsamt framåt med rak kropp så länge du kan, ta emot med händerna och tryck upp dig.", "mistakes": ["Böjer i höften", "Faller för snabbt i början", "Ökar för fort – börja med få reps"], "why": "Den bäst dokumenterade övningen mot skador på baksida lår vid sprint."}, {"slug": "glidande-hamstring-curl", "name": "Glidande hamstringscurl", "category": "skadeforebyggande", "pattern": "baksida", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Ligg på rygg med hälarna på en handduk på golvet. Lyft höften och dra in hälarna, glid sedan ut långsamt.", "mistakes": ["Höften sjunker", "Glider ut för snabbt"], "why": "Ett första steg mot nordic hamstring – stärker baksida lår när muskeln förlängs."}, {"slug": "copenhagen-kort", "name": "Copenhagen med kort hävarm", "category": "skadeforebyggande", "pattern": "ljumske", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Sidoplanka med övre benets knä på en bänk. Lyft höften med hjälp av det övre benet och sänk långsamt.", "mistakes": ["Höften sjunker", "Rullar framåt"], "why": "Stärker insidan av låret, som tar stor belastning i riktningsförändringar."}, {"slug": "copenhagen-lang", "name": "Copenhagen", "category": "skadeforebyggande", "pattern": "ljumske", "needs": "kroppsvikt", "level": 2, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Sidoplanka med övre benets fot på en bänk eller hållen av en kamrat. Lyft höften och sänk långsamt.", "mistakes": ["Höften sjunker", "För många reps för snabbt"], "why": "Programmet minskade ljumskproblem kraftigt hos fotbollsspelare. Samma rörelser finns i handboll."}, {"slug": "ljumskklamning", "name": "Ljumskklämning", "category": "skadeforebyggande", "pattern": "ljumske", "needs": "kroppsvikt", "level": 1, "unit": "sek", "loadable": false, "instruction": "Ligg på rygg med böjda knän och en boll eller knytnävar mellan knäna. Kläm hårt i fem sekunder och slappna av.", "mistakes": ["Håller andan", "Lyfter höften"], "why": "Ett skonsamt sätt att aktivera ljumsken, till exempel på MD-1."}, {"slug": "enbensbalans", "name": "Enbensbalans", "category": "skadeforebyggande", "pattern": "fotled", "needs": "kroppsvikt", "level": 1, "unit": "sek", "perSide": true, "loadable": false, "instruction": "Stå på ett ben med lätt böjt knä. Gör det svårare genom att blunda eller kasta en boll mot väggen.", "mistakes": ["Låst knä", "Håller i något"], "why": "Balansträning minskar risken för fotledsstukningar, den vanligaste skadan i inomhusidrott."}, {"slug": "talyft-excentriskt", "name": "Tåhävningar på ett ben", "category": "skadeforebyggande", "pattern": "fotled", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Stå på ett ben på en trappkant. Gå upp på tå och sänk långsamt under tre sekunder.", "mistakes": ["Studsar", "Halva rörelser"], "why": "Starka vader och hälsenor tål hopp och landningar bättre."}, {"slug": "balans-ostadigt", "name": "Balans på ostadigt underlag med kast", "category": "skadeforebyggande", "pattern": "fotled", "needs": "hemma", "level": 2, "unit": "sek", "perSide": true, "loadable": false, "instruction": "Stå på ett ben på en kudde eller balansplatta och kasta en boll mot väggen eller med en kamrat.", "mistakes": ["Tittar ner på foten", "Låst knä"], "why": "Tränar fotleden att parera när kroppen gör något annat samtidigt, som i match."}, {"slug": "knaboj-kroppsvikt", "name": "Knäböj med kroppsvikt", "category": "underkropp", "pattern": "knaboj", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Fötterna axelbrett, sätt dig bakåt och ner tills låren är vågräta. Res dig med tryck genom hela foten.", "mistakes": ["Knäna faller inåt", "Hälarna lyfter", "Ryggen rundas i botten"], "why": "Grunden för hopp, inbromsningar och riktningsförändringar. Lär dig rörelsen innan du lägger på vikt."}, {"slug": "goblet-knaboj", "name": "Gobletknäböj", "category": "underkropp", "pattern": "knaboj", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "instruction": "Håll en hantel eller kettlebell mot bröstet. Gå djupt med rak rygg och armbågarna mellan knäna.", "mistakes": ["Vikten glider bort från bröstet", "Knäna faller inåt", "För grunt"], "why": "Bygger benstyrka och en upprätt överkropp, och är ett säkert steg mot skivstångsknäböj."}, {"slug": "knaboj-skivstang", "name": "Knäböj med skivstång", "category": "underkropp", "pattern": "knaboj", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "heavyLowerBody": true, "instruction": "Stången på övre ryggen, spänn bålen och gå ner kontrollerat. Driv upp med knäna i linje med tårna.", "mistakes": ["Knäna faller inåt på vägen upp", "Höften åker upp före bröstet", "Andas ut i botten och tappar spänningen"], "why": "Den mest effektiva övningen för maximal benstyrka – basen för kraften i hopp, skott och första steget."}, {"slug": "frontknaboj", "name": "Frontknäböj", "category": "underkropp", "pattern": "knaboj", "needs": "gym", "level": 3, "unit": "reps", "loadable": true, "heavyLowerBody": true, "instruction": "Stången vilar på främre axlarna med höga armbågar. Gå djupt med upprätt överkropp.", "mistakes": ["Armbågarna sjunker", "Övre ryggen rundas", "Hälarna lyfter"], "why": "Ger stark framsida lår och bål med mindre belastning på ländryggen."}, {"slug": "hoftlyft", "name": "Höftlyft", "category": "underkropp", "pattern": "hoft", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Ligg på rygg med böjda knän. Pressa upp höften tills kroppen är rak från knä till axel, håll en sekund.", "mistakes": ["Svankar i stället för att spänna rumpan", "Trycker med tårna i stället för hälarna"], "why": "Stark sätesmuskulatur skyddar knäna vid landningar och ger fart i första steget."}, {"slug": "rumansk-marklyft-hantlar", "name": "Rumänsk marklyft med hantlar", "category": "underkropp", "pattern": "hoft", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "instruction": "Lätt böjda knän, för höften bakåt och sänk hantlarna längs benen tills du känner baksida lår. Res dig med rak rygg.", "mistakes": ["Rundar ryggen", "Böjer knäna för mycket så att det blir en knäböj", "Hantlarna långt från benen"], "why": "Tränar baksida lår i förlängt läge, där de oftast skadas vid sprint."}, {"slug": "marklyft-trapbar", "name": "Marklyft med trapbar", "category": "underkropp", "pattern": "hoft", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "heavyLowerBody": true, "instruction": "Stå mitt i stången, greppa handtagen och lyft med rak rygg genom att trycka golvet ifrån dig.", "mistakes": ["Rycker i stången", "Rundar ryggen", "Låser inte ut höften i toppen"], "why": "Tung helkroppsstyrka med en rörelse som liknar ett upphopp – lättare att lära än vanlig marklyft."}, {"slug": "hip-thrust-skivstang", "name": "Hip thrust med skivstång", "category": "underkropp", "pattern": "hoft", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Övre ryggen mot en bänk och stången över höften. Pressa upp tills kroppen är rak, håll en sekund.", "mistakes": ["Svankar i toppen", "Fötterna för långt fram så att baksida lår tar över"], "why": "Bygger kraft i höftsträckningen, som driver acceleration och hopp."}, {"slug": "utfall-bakat", "name": "Utfall bakåt", "category": "underkropp", "pattern": "enben", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Kliv bakåt och sänk det bakre knät mot golvet. Tryck tillbaka med det främre benet.", "mistakes": ["Främre knät faller inåt", "Lutar överkroppen framåt", "För kort steg"], "why": "Handboll spelas på ett ben i taget. Ger styrka och kontroll i finter och inbromsningar."}, {"slug": "bulgarisk-utfallsboj", "name": "Bulgarisk utfallsböj", "category": "underkropp", "pattern": "enben", "needs": "hemma", "level": 2, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Bakre foten på en bänk. Sänk dig rakt ner tills främre låret är vågrätt, res dig kontrollerat.", "mistakes": ["Knät faller inåt", "Står för nära bänken", "Studsar i botten"], "why": "Tung enbensstyrka med lite belastning på ryggen. Stärker även balansen."}, {"slug": "step-up", "name": "Step-up", "category": "underkropp", "pattern": "enben", "needs": "hemma", "level": 1, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Kliv upp på en låda eller stol med hela foten och res dig med det övre benet. Gå ner kontrollerat.", "mistakes": ["Skjuter ifrån med nedre benet", "Knät faller inåt"], "why": "Bygger styrka för upphopp på ett ben, som i ett hoppskott."}, {"slug": "enbens-rdl", "name": "Enbens rumänsk marklyft", "category": "underkropp", "pattern": "enben", "needs": "kroppsvikt", "level": 2, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Stå på ett ben, fäll fram överkroppen och för det fria benet bakåt i en rak linje. Res dig med kontroll.", "mistakes": ["Höften vrids upp", "Rundar ryggen", "Tappar balansen och stressar"], "why": "Stärker baksida lår och fotled samtidigt som balansen, viktigt i landningar."}, {"slug": "armhavningar", "name": "Armhävningar", "category": "overkropp", "pattern": "press", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Kroppen rak som en planka, sänk bröstet mot golvet och pressa upp. Gör dem på knä eller mot en bänk om det behövs.", "mistakes": ["Höften sjunker", "Armbågarna rakt ut åt sidan", "Halva rörelser"], "why": "Stark press och stabil bål hjälper i närkamper och ger en stabil axel."}, {"slug": "hantelpress-golv", "name": "Hantelpress på golv eller bänk", "category": "overkropp", "pattern": "press", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "instruction": "Ligg på rygg, pressa hantlarna rakt upp och sänk dem kontrollerat med armbågarna i 45 grader.", "mistakes": ["Armbågarna rakt ut", "Studsar i botten"], "why": "Bygger tryckstyrka för närkamper och fasthållningar i försvaret."}, {"slug": "banpress", "name": "Bänkpress", "category": "overkropp", "pattern": "press", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Skulderbladen ihop och ner, sänk stången till nedre bröstet och pressa upp. Ha alltid en passare vid tunga set.", "mistakes": ["Rumpan lyfter", "Studsar stången mot bröstet", "Handlederna böjs bakåt"], "why": "Maximal tryckstyrka i överkroppen för fysiska dueller."}, {"slug": "landmine-press", "name": "Landminepress på ett ben", "category": "overkropp", "pattern": "press", "needs": "gym", "level": 2, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Stå i lätt utfall och pressa stångänden snett uppåt med en arm. Håll bålen stilla.", "mistakes": ["Vrider överkroppen", "Svankar"], "why": "En press snett uppåt som skonar axeln och liknar kaströrelsen."}, {"slug": "rodd-under-bord", "name": "Rodd under ett bord", "category": "overkropp", "pattern": "drag", "needs": "kroppsvikt", "level": 1, "unit": "reps", "loadable": false, "instruction": "Ligg under ett stadigt bord och greppa kanten. Dra bröstet mot bordet med rak kropp och sänk långsamt.", "mistakes": ["Höften sjunker", "Bordet är inte stadigt – kontrollera först"], "why": "Dragstyrka utan utrustning. Balanserar alla kast och pressar."}, {"slug": "rodd-band", "name": "Rodd med gummiband", "category": "overkropp", "pattern": "drag", "needs": "hemma", "level": 1, "unit": "reps", "loadable": false, "instruction": "Dra bandet mot nedre revbenen och för ihop skulderbladen. Släpp tillbaka långsamt.", "mistakes": ["Rycker med ryggen", "Axlarna åker upp mot öronen"], "why": "Balanserar alla kast och pressar. Starka skulderbladsmuskler skyddar kastaxeln."}, {"slug": "hantelrodd", "name": "Hantelrodd med en arm", "category": "overkropp", "pattern": "drag", "needs": "hemma", "level": 1, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Stöd ena handen och knät på en bänk. Dra hanteln mot höften med armbågen nära kroppen.", "mistakes": ["Vrider upp överkroppen", "Drar med handen i stället för armbågen"], "why": "Stärker ryggen och skulderbladen, som bromsar armen efter ett skott."}, {"slug": "inverterad-rodd", "name": "Inverterad rodd", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 1, "unit": "reps", "loadable": false, "instruction": "Häng under en stång eller i ringar med rak kropp. Dra bröstet upp mot stången.", "mistakes": ["Höften sjunker", "Halva rörelser"], "why": "Dragstyrka med kroppsvikt som går att göra lättare eller tyngre genom att ändra vinkeln."}, {"slug": "chins", "name": "Chins", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Häng i en stång med underhandsgrepp och dra dig upp tills hakan är över stången. Sänk dig hela vägen.", "mistakes": ["Gungar", "Halva rörelser"], "why": "Stark ryggmuskulatur ger kraft i kastet och skyddar axeln."}, {"slug": "planka", "name": "Planka", "category": "bal", "pattern": "bal", "needs": "kroppsvikt", "level": 1, "unit": "sek", "loadable": false, "instruction": "Stöd på underarmar och tår, kroppen rak. Spänn magen och rumpan.", "mistakes": ["Höften sjunker", "Rumpan för högt", "Håller andan"], "why": "En stabil bål för över kraft från benen till kastarmen."}, {"slug": "sidoplanka", "name": "Sidoplanka", "category": "bal", "pattern": "bal", "needs": "kroppsvikt", "level": 1, "unit": "sek", "perSide": true, "loadable": false, "instruction": "Stöd på en underarm och fotens utsida, kroppen rak. Håll höften uppe.", "mistakes": ["Höften sjunker", "Rullar framåt"], "why": "Stärker sidan av bålen, som stabiliserar i närkamper och landningar."}, {"slug": "pallof-press", "name": "Pallofpress", "category": "bal", "pattern": "bal", "needs": "hemma", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Stå i sidled mot ett band fäst i höfthöjd. Pressa ut händerna rakt fram och stå emot vridningen.", "mistakes": ["Vrider överkroppen", "Står för nära fästet"], "why": "Lär bålen att stå emot vridning – som när du blir störd i ett skott."}, {"slug": "dead-bug", "name": "Dead bug", "category": "bal", "pattern": "bal", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": false, "instruction": "Ligg på rygg med armar och ben i luften. Sträck ut motsatt arm och ben långsamt med ländryggen mot golvet.", "mistakes": ["Ländryggen släpper från golvet", "För snabbt"], "why": "Bålkontroll när armar och ben rör sig, grunden för all rörelse på planen."}, {"slug": "ab-wheel", "name": "Magrulle", "category": "bal", "pattern": "bal", "needs": "gym", "level": 3, "unit": "reps", "loadable": false, "instruction": "Från knästående, rulla ut så långt du kan med rak rygg och rulla tillbaka med magen.", "mistakes": ["Svankar", "Rullar längre än du kan kontrollera"], "why": "Mycket stark främre bål, som skyddar ländryggen vid hårda skott."}, {"slug": "marklyft", "name": "Marklyft", "category": "underkropp", "pattern": "hoft", "needs": "gym", "level": 3, "unit": "reps", "loadable": true, "heavyLowerBody": true, "instruction": "Stången nära smalbenen, rak rygg och spänd bål. Tryck golvet ifrån dig och för stången längs benen tills du står rak.", "mistakes": ["Rundad ländrygg", "Stången glider ut från kroppen", "Drar med armarna i stället för att trycka med benen"], "why": "Bygger hela baksidan – höft, lår och rygg – som ger kraft i sprint, hopp och närkamp."}, {"slug": "rumansk-marklyft-skivstang", "name": "Rumänsk marklyft", "category": "underkropp", "pattern": "hoft", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "heavyLowerBody": true, "instruction": "Lätt böjda knän. Fäll i höften och skjut baken bakåt tills du känner baksida lår, res dig genom att skjuta fram höften.", "mistakes": ["Böjer knäna för mycket så att det blir en knäböj", "Rundad rygg", "Går längre ner än rörligheten tillåter"], "why": "Stark och lång baksida lår skyddar mot bristningar vid sprint och inbromsning."}, {"slug": "landmine-squat", "name": "Landmine squat", "category": "underkropp", "pattern": "knaboj", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "instruction": "Håll stångens ände mot bröstet med båda händerna. Gå ner i en djup knäböj med upprätt överkropp och tryck upp.", "mistakes": ["Knäna faller inåt", "Lutar fram och tappar stången från bröstet"], "why": "Lätt att lära sig och snäll mot ryggen – ett bra steg mot tunga knäböj."}, {"slug": "vadpress", "name": "Vadpress", "category": "underkropp", "pattern": "vad", "needs": "kroppsvikt", "level": 1, "unit": "reps", "perSide": true, "loadable": true, "accessory": true, "instruction": "Stå på framfoten på en kant. Sänk hälen långsamt så långt det går och tryck upp högt på tå. Lägg till vikt när det blir lätt.", "mistakes": ["Studsar i botten", "Gör korta rörelser utan full höjd"], "why": "Starka vader och hälsenor tål hopp, landningar och snabba riktningsförändringar bättre."}, {"slug": "militarpress-hantlar", "name": "Hantelpress stående (militärpress)", "category": "overkropp", "pattern": "press", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "instruction": "Stå stadigt med spänd bål. Pressa hantlarna rakt upp över huvudet och sänk kontrollerat till axelhöjd.", "mistakes": ["Svankar i ryggen", "Pressar framåt i stället för rakt upp"], "why": "Stark och stabil axel över huvudet – samma position som i ett skott."}, {"slug": "hantelpress-lutande", "name": "Hantelpress lutande", "category": "overkropp", "pattern": "press", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "instruction": "Ryggstödet i cirka 30–45 grader. Sänk hantlarna till bröstets överkant och pressa upp.", "mistakes": ["Armbågarna rakt ut åt sidan", "Lyfter baken från bänken"], "why": "Bygger press uppåt-framåt, som i skott och när du möter en motståndare."}, {"slug": "flyes", "name": "Flyes", "category": "overkropp", "pattern": "press", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Ligg på bänk eller golv med lätt böjda armbågar. Sänk hantlarna ut åt sidan i en båge och för ihop dem över bröstet.", "mistakes": ["För tunga vikter så att armarna böjs till en press", "Sänker längre än axlarna tål"], "why": "Kompletterande bröstträning som stärker axeln i yttre läge."}, {"slug": "axellyft-hantlar", "name": "Axellyft (sidolyft med hantlar)", "category": "overkropp", "pattern": "press", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Lätta hantlar och lätt böjda armbågar. Lyft armarna ut åt sidan till axelhöjd och sänk långsamt.", "mistakes": ["Gungar med kroppen", "Drar upp axlarna mot öronen"], "why": "Starkare axelmuskler runt kastaxeln."}, {"slug": "pullover", "name": "Pullover", "category": "overkropp", "pattern": "press", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Ligg på bänk med en hantel i båda händerna över bröstet. Sänk den bakom huvudet med lätt böjda armar och för tillbaka.", "mistakes": ["Svankar när armarna går bakåt", "För tung vikt"], "why": "Stärker bröst och breda ryggmuskeln i samma rörelse som kastarmen gör bakåt och framåt."}, {"slug": "french-press", "name": "French press", "category": "overkropp", "pattern": "press", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Ligg på bänk med överarmarna stilla. Böj armbågarna så att vikten sänks mot pannan och sträck ut.", "mistakes": ["Armbågarna glider isär", "Överarmarna rör sig"], "why": "Starka triceps hjälper armbågen i skott och passningar."}, {"slug": "triceps-push-down", "name": "Triceps push down", "category": "overkropp", "pattern": "press", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Vid kabelmaskin, armbågarna intill kroppen. Pressa ner handtaget tills armarna är raka och släpp upp kontrollerat.", "mistakes": ["Armbågarna åker fram", "Lutar sig över och trycker med kroppen"], "why": "Kompletterande armstyrka för skott och passningar."}, {"slug": "latsdrag", "name": "Latsdrag", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "instruction": "Brett grepp. Dra stången till bröstets överkant med bröstet upp och släpp upp kontrollerat.", "mistakes": ["Lutar sig långt bakåt", "Drar bakom nacken"], "why": "Bygger ryggen som bromsar och stabiliserar kastarmen."}, {"slug": "kabelrodd", "name": "Kabelrodd", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "instruction": "Sitt med rak rygg. Dra handtaget mot magen och pressa ihop skulderbladen, släpp tillbaka långsamt.", "mistakes": ["Gungar med överkroppen", "Drar upp axlarna"], "why": "Stark övre rygg balanserar all pressträning och skyddar axeln."}, {"slug": "skivstangsrodd", "name": "Skivstångsrodd", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Fäll i höften med rak rygg. Dra stången mot naveln och sänk kontrollerat.", "mistakes": ["Rundad rygg", "Reser sig upp under lyftet"], "why": "Tung ryggstyrka och en stark bål i framåtlutad position."}, {"slug": "gorilla-row", "name": "Gorilla row", "category": "overkropp", "pattern": "drag", "needs": "hemma", "level": 2, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Två kettlebells på golvet, brett benställ och fälld höft. Ro en i taget medan den andra handen trycker mot sin kettlebell.", "mistakes": ["Vrider överkroppen", "Tappar den raka ryggen"], "why": "Ryggstyrka och rotationsstabilitet i samma övning."}, {"slug": "landmine-row", "name": "Landmine row", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "instruction": "Stå grensle över stången, fäll i höften och dra stångens ände mot bröstet.", "mistakes": ["Drar med ryggen i stället för armarna och skulderbladen", "Rundad rygg"], "why": "Ett säkert sätt att ro tungt med stöd för ryggen."}, {"slug": "facepull", "name": "Facepull", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Rep i kabelmaskin i ansiktshöjd. Dra mot ansiktet med armbågarna högt och rotera ut händerna i slutet.", "mistakes": ["För tung vikt så att kroppen lutar bakåt", "Armbågarna sjunker"], "why": "Stärker baksidan av axeln och utåtrotationen – viktigt för kastaxeln."}, {"slug": "salrodd", "name": "Sälrodd", "category": "overkropp", "pattern": "drag", "needs": "gym", "level": 2, "unit": "reps", "loadable": true, "instruction": "Ligg på mage på en hög bänk. Ro hantlarna eller stången upp mot bänken utan att lyfta bröstet.", "mistakes": ["Lyfter bröstet från bänken", "Halva rörelser"], "why": "Ren ryggstyrka utan fusk med benen eller ländryggen."}, {"slug": "omvanda-flyes", "name": "Omvända flyes", "category": "overkropp", "pattern": "drag", "needs": "hemma", "level": 1, "unit": "reps", "loadable": true, "accessory": true, "instruction": "Fäll fram i höften med lätta hantlar. Lyft armarna ut åt sidan med lätt böjda armbågar och kläm ihop skulderbladen.", "mistakes": ["För tunga vikter och gungande", "Drar upp axlarna"], "why": "Stärker bakre axeln och skulderbladen som bromsar kastarmen."}, {"slug": "staende-kabelrodd", "name": "Stående kabelrodd", "category": "overkropp", "pattern": "komplex", "needs": "gym", "level": 1, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Stå i utfallsställning vid kabelmaskinen. Ro med en arm i taget utan att vrida höften.", "mistakes": ["Vrider överkroppen", "Tappar balansen i benen"], "why": "Drag med hela kroppen i en stående position, som i spelet."}, {"slug": "farmers-walk", "name": "Farmers walk", "category": "bal", "pattern": "komplex", "needs": "hemma", "level": 1, "unit": "sek", "loadable": true, "instruction": "Tunga hantlar eller kettlebells i händerna. Gå med korta steg, rak kropp och låga axlar.", "mistakes": ["Lutar åt sidan", "Drar upp axlarna"], "why": "Greppstyrka, bål och hållning under belastning."}, {"slug": "renegade-row", "name": "Renegade row", "category": "bal", "pattern": "komplex", "needs": "hemma", "level": 2, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Armhävningsposition med händerna på hantlar. Ro en hantel i taget utan att höften vrids.", "mistakes": ["Höften roterar", "Fötterna för nära varandra"], "why": "Bål och rygg samarbetar – stabilitet när någon drar i dig."}, {"slug": "turkish-get-up", "name": "Turkish get up", "category": "bal", "pattern": "komplex", "needs": "hemma", "level": 2, "unit": "reps", "perSide": true, "loadable": true, "instruction": "Från liggande med en kettlebell rakt upp: res dig steg för steg till stående med armen sträckt hela tiden, och tillbaka.", "mistakes": ["Tittar bort från vikten", "Stressar igenom stegen"], "why": "Axelstabilitet och kontroll i hela kroppen genom många positioner."}, {"slug": "thrusters", "name": "Thrusters", "category": "underkropp", "pattern": "komplex", "needs": "hemma", "level": 2, "unit": "reps", "loadable": true, "instruction": "Hantlar på axlarna. Gå ner i knäböj och använd farten upp för att pressa vikterna över huvudet i en rörelse.", "mistakes": ["Pressar med armarna innan benen sträckts", "Svankar i toppen"], "why": "Överför kraft från benen till armarna – som i ett hoppskott."}, {"slug": "landmine-thrusters", "name": "Landmine thrusters", "category": "underkropp", "pattern": "komplex", "needs": "gym", "level": 1, "unit": "reps", "loadable": true, "instruction": "Stångens ände vid bröstet. Gå ner i knäböj och pressa stången framåt-uppåt när du reser dig.", "mistakes": ["Separerar benen och pressen", "Tappar bålen"], "why": "Kraft från golvet genom kroppen, snällt för axeln."}, {"slug": "dra-slade", "name": "Dra släde", "category": "underkropp", "pattern": "komplex", "needs": "gym", "level": 1, "unit": "sek", "loadable": true, "instruction": "Sele eller rep. Luta dig framåt och dra släden med korta, kraftfulla steg.", "mistakes": ["Står för upprätt", "Långa steg som tappar kraft"], "why": "Accelerationsstyrka utan tunga landningar."}, {"slug": "dra-slade-sidled", "name": "Dra släde i sidled", "category": "underkropp", "pattern": "komplex", "needs": "gym", "level": 1, "unit": "sek", "perSide": true, "loadable": true, "instruction": "Stå i sidled mot släden i en låg position och förflytta dig med korta sidsteg.", "mistakes": ["Fötterna går ihop", "Reser sig upp"], "why": "Styrka i sidled för försvarsspel och ljumskar."}, {"slug": "kb-high-pull-squat", "name": "KB high pull till squat", "category": "underkropp", "pattern": "komplex", "needs": "hemma", "level": 2, "unit": "reps", "loadable": true, "instruction": "Kettlebell mellan fötterna. Res dig explosivt och dra den till bröstet med höga armbågar, landa i en knäböj.", "mistakes": ["Drar med ryggen", "Armbågarna under händerna"], "why": "Snabb kraft från höften vidare till överkroppen."}];
+const EXM = new Map(EX.map(e => [e.slug, e]));
+const ex = s => EXM.get(s);
+const NEEDS = {kroppsvikt:0, hemma:1, gym:2};
+const NEEDS_NAME = {gym:"Fullt gym", hemma:"Hemma (band och hantlar)", kroppsvikt:"Bara kroppsvikt"};
+const CATN = {underkropp:"Underkropp", overkropp:"Överkropp", bal:"Bål", explosivt:"Explosivt", rorlighet:"Rörlighet", kondition:"Kondition", skadeforebyggande:"Skadeförebyggande"};
+const BANK = [
+ {key:"styrka", name:"Styrka", md:"MD+1", type:"heavy", dose:"Tung styrka, helkropp. 30–45 min.", patterns:["knaboj","hoft","enben","vad","press","drag","komplex"],
+  groups:[{name:"Ben",patterns:["knaboj","hoft","enben","vad"]},{name:"Press",patterns:["press"]},{name:"Drag",patterns:["drag"]},{name:"Komplex",patterns:["komplex"]}]},
+ {key:"power", name:"Power", md:"MD+2", type:"power", dose:"Snabba lyft och hopp. 20–25 min.", patterns:["snabblyft","hopp"], include:["enbenshopp-framat"], exclude:["upphopp-landning","depth-jump"]},
+ {key:"explosivt", name:"Explosivt", md:"MD-2", type:"explosive", dose:"Hopp, kast och snabba lyft. Ca 15 min.", patterns:["hopp","kast","snabblyft"], exclude:["frivandning-hang"]},
+ {key:"priming", name:"Priming", md:"MD-1", type:"priming", dose:"Två–tre övningar, låg volym. Ca 10 min.", patterns:[], include:["speed-clean","kettlebell-swing","boxhopp","upphopp-landning","bandassisterade-hopp","sidohopp-skater","mb-brostkast"]},
+ {key:"bal", name:"Bål", md:"Extra", type:"extra", dose:"Stabil mitt. Passar i alla pass.", patterns:["bal"]},
+ {key:"skadeforebyggande", name:"Skadeförebyggande", type:"extra", dose:"Axel, knä, baksida, ljumske och fotled.", patterns:["axel","landning","baksida","ljumske","fotled"]},
+ {key:"rorlighet", name:"Rörlighet och kondition", type:"recovery", dose:"Lugna dagar och uppvärmning.", patterns:["rorlighet","kondition"]}
+];
+const CATS = [...BANK.map(b => ({key:b.key, name:b.name, md:b.md, type:b.type})), {key:"eget", name:"Eget", type:"extra"}];
+const cat = k => CATS.find(c => c.key === k) || CATS[CATS.length-1];
+const inBank = (b, e) => b.exclude?.includes(e.slug) ? false : b.patterns.includes(e.pattern) || !!b.include?.includes(e.slug);
+const fits = (e, eq, lvl) => NEEDS[e.needs] <= NEEDS[eq] && e.level <= lvl;
+const alts = (slug, eq, lvl) => { const e = ex(slug); return e ? EX.filter(n => n.slug !== slug && n.pattern === e.pattern && fits(n, eq, lvl)) : []; };
+
+const TYPES = {
+ match:{name:"Matchdag", short:"Match", min:null, session:false},
+ recovery:{name:"Återhämtning", short:"Vila", min:null, session:false},
+ compensation:{name:"Extra tung styrka", short:"Extra", min:"30–45 min", session:true},
+ heavy:{name:"Tung styrka", short:"Tung", min:"30–45 min", session:true},
+ power:{name:"Kraft och assistans", short:"Kraft", min:"20–25 min", session:true},
+ extra:{name:"Extrapass", short:"Extra", min:"15–20 min", session:true},
+ explosive:{name:"Explosivt helkropp", short:"Explosivt", min:"ca 15 min", session:true},
+ priming:{name:"Priming", short:"Priming", min:"ca 10 min", session:true},
+ rest:{name:"Inget gympass", short:"–", min:null, session:false}
+};
+function describe(t){return ({
+ match:"Inget gympass. Uppvärmningen är en del av träningen: hopp och landning, aktivering och axel.",
+ recovery:"Återhämtningsdag. Rörlighet, rehab, massage eller lugn cykel.",
+ compensation:"Du spelade lite i matchen, så du kan köra ett extra tungt pass idag.",
+ heavy:"Tung helkroppsstyrka. Få men tunga set med hög kvalitet.",
+ power:"Explosiva lyft och kompletterande styrka. Fart och kvalitet i varje rep.",
+ extra:"Kort extrapass: skadeförebyggande och dina egna svagheter.",
+ explosive:"Laddade hopp, medicinboll och explosiva helkroppsrörelser. Ingen trötthet.",
+ priming:"Två–tre explosiva övningar med mycket låg volym. Väck nervsystemet inför matchen.",
+ rest:"Inget gympass planerat."})[t];}
+
+/* datum */
+const TZ = "Europe/Stockholm";
+const todayYMD = () => new Intl.DateTimeFormat("sv-SE",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const toD = s => { const [y,m,d] = s.split("-").map(Number); return new Date(Date.UTC(y,m-1,d)); };
+const ymd = d => d.toISOString().slice(0,10);
+const add = (s,n) => { const d = toD(s); d.setUTCDate(d.getUTCDate()+n); return ymd(d); };
+const diff = (a,b) => Math.round((toD(b)-toD(a))/864e5);
+const monday = s => { const d = toD(s); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return ymd(d); };
+const wdIdx = s => (toD(s).getUTCDay()+6)%7;
+const WD = ["Mån","Tis","Ons","Tor","Fre","Lör","Sön"];
+const WDL = ["Måndag","Tisdag","Onsdag","Torsdag","Fredag","Lördag","Söndag"];
+const fmt = (s, o={day:"numeric",month:"short"}) => new Intl.DateTimeFormat("sv-SE",{timeZone:"UTC",...o}).format(toD(s));
+const range = (a,b) => { const r=[]; for(let d=a; d<=b; d=add(d,1)) r.push(d); return r; };
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+
+/* ===== MD-plan. Etiketterna räknar gympass, inte kalenderdagar ===== */
+function seedPlan(T){
+ return {
+  anchor:T,
+  matches:[
+   ...["Kärra","Önnered","Redbergslid","Kroppskultur","IK Norrsken","Önnered","HK Vågen"].map((o,i)=>({id:"p"+i, date:add(T,-58+7*i), opponent:o, little:false})),
+   {id:"m0", date:add(T,-9), opponent:"Önnered", little:false},
+   {id:"m1", date:add(T,-2), opponent:"HK Vågen", little:false},
+   {id:"m2", date:add(T,5), opponent:"IK Norrsken", little:false},
+   {id:"m3", date:add(T,12), opponent:"Redbergslid", little:false},
+   {id:"m4", date:add(T,19), opponent:"Cup: Kroppskultur", little:false}],
+  field:{[add(T,2)]:"normal",[add(T,-5)]:"normal",[add(T,9)]:"hard",[add(T,3)]:"light",[add(T,10)]:"normal"},
+  gymOn:{}, gymOff:{}, team:{[add(T,1)]:true,[add(T,8)]:true}
+ };
+}
+function isGym(p, d){ if(p.gymOn[d]) return true; if(p.gymOff[d]) return false; return ((diff(p.anchor,d)%7)+7)%7 !== 2; }
+function labelDays(days, prev, next){
+ const out = new Map(), n = days.length;
+ if(!prev && !next){ days.forEach((d,i)=>out.set(d,{label:"UTV", type:i%2?"power":"heavy"})); return out; }
+ const gap = prev && next ? diff(prev,next) : Infinity, comp = gap < 5;
+ const pre = next ? [{label:"MD-2",type:"explosive"},{label:"MD-1",type:"priming"}] : [];
+ const preUse = pre.slice(pre.length - Math.min(n, pre.length));
+ const rest = days.slice(0, n - preUse.length);
+ const post = prev ? [{label:"MD+1",type:"heavy"},{label:"MD+2",type:"power"}] : [];
+ const postUse = post.slice(0, Math.min(rest.length, post.length));
+ const mid = rest.slice(postUse.length);
+ postUse.forEach((x,i)=>out.set(rest[i],{...x,compressed:comp}));
+ preUse.forEach((x,i)=>out.set(days[n-preUse.length+i],{...x,compressed:comp}));
+ mid.forEach((d,i)=>out.set(d,{label: !prev || gap>14 ? "UTV" : `MD+${postUse.length+i+1}`, type: gap>=9 ? (i%2?"power":"heavy") : "extra"}));
+ return out;
+}
+function buildPlan(p, from, to){
+ const ms = [...p.matches].sort((a,b)=>a.date<b.date?-1:1), map = new Map();
+ const bounds = [[null, ms[0]?.date], ...ms.map((m,i)=>[m.date, ms[i+1]?.date || null])];
+ for(const [a,b] of bounds){
+  const s = a ? add(a,1) : add(from,-14), e = b ? add(b,-1) : add(to,14);
+  if(s>e) continue;
+  let st = s;
+  if(a){ const m = ms.find(x=>x.date===a); map.set(s, m.little ? {label:"Extra",type:"compensation"} : {label:"Vila",type:"recovery"}); st = add(s,1); }
+  if(st>e) continue;
+  const cand = range(st,e).filter(d=>isGym(p,d));
+  for(const [d,v] of labelDays(cand,a,b)) map.set(d,v);
+ }
+ return range(from,to).map(d=>{
+  const m = ms.find(x=>x.date===d);
+  const nx = ms.find(x=>x.date>=d);
+  const v = m ? {label:"MD",type:"match"} : map.get(d) || {label:"",type:"rest"};
+  return {date:d, ...v, session:TYPES[v.type].session, match:m||null, next:nx||null, dNext:nx?diff(d,nx.date):null, field: p.field[d]==="none" ? null : (p.field[d] || (p.team?.[d] ? "normal" : null)), teamBall: !!p.team?.[d], gym:isGym(p,d)};
+ });
+}
+
+/* ===== passförslag ===== */
+const WARM = ["varldens-basta-stretch","hoftrotation-9090"];
+const TPL = {
+ match:{slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["landning","hopp"],s:2,r:"3",rir:null,pref:["upphopp-landning","enbensknaboj"]},{p:["axel"],s:1,r:"12",rir:null,pref:["utatrotation-band","ytw"]},{p:["fotled"],s:1,r:"30 s",rir:null,pref:["enbensbalans"]}]},
+ recovery:{min:25,slots:[{p:["kondition"],s:1,r:"15 min",rir:null,pref:["latt-cykel","promenad-jogg"]},{p:["rorlighet"],s:2,r:"5",rir:null,pref:WARM},{p:["rorlighet"],s:2,r:"5",rir:null,pref:["brostrygg-rotation"]},{p:["rorlighet"],s:1,r:"5 min",rir:null,pref:["skumrulle","vadstretch-vagg"]}]},
+ heavy:{min:40,tip:"Testa gärna ett submaximalt toppset (t.ex. 3 reps med 2 kvar) i första övningen. Det syns i Utveckling.",slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["knaboj"],s:4,r:"3–5",rir:2,pref:["knaboj-skivstang"]},{p:["hoft"],s:3,r:"4–6",rir:2,pref:["marklyft-trapbar"]},{p:["press"],s:3,r:"5–6",rir:2,ss:"A",pref:["banpress"]},{p:["drag"],s:3,r:"5–6",rir:2,ss:"A",pref:["chins"]}]},
+ compensation:{min:40,slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["knaboj"],s:4,r:"4–6",rir:2,pref:["knaboj-skivstang"]},{p:["enben"],s:3,r:"6",rir:2},{p:["press"],s:3,r:"6",rir:2,ss:"A"},{p:["drag"],s:3,r:"6",rir:2,ss:"A"},{p:["kondition"],s:6,r:"15 s",rir:null,pref:["cykelintervaller"]}]},
+ power:{min:22,slots:[{p:["snabblyft"],s:3,r:"3",rir:4,pref:["frivandning-hang","speed-clean","kettlebell-swing"]},{p:["hopp"],s:3,r:"3",rir:null,pref:["boxhopp","enbenshopp-framat"]},{p:["enben"],s:2,r:"6–8",rir:3,ss:"A",pref:["bulgarisk-utfallsboj"]},{p:["drag"],s:2,r:"8",rir:3,ss:"A",pref:["hantelrodd"]},{p:["baksida"],s:2,r:"5",rir:null,pref:["nordic-hamstring"]}]},
+ extra:{min:15,slots:[{p:["bal"],s:2,r:"30 s",rir:null,pref:["pallof-press"]},{p:["axel"],s:2,r:"12",rir:null,pref:["utatrotation-90"]},{p:["fotled"],s:2,r:"30 s",rir:null,pref:["enbensbalans"]}]},
+ explosive:{min:15,tip:"Gör gärna passet i anslutning till sista taktiska planträningen före matchen.",slots:[{p:["hopp","snabblyft"],s:3,r:"3",rir:null,pref:["trapbar-hopp","hopp-knaboj-latt","boxhopp"]},{p:["kast"],s:3,r:"4",rir:null,pref:["mb-rotationskast","mb-overhuvud"]},{p:["snabblyft","hopp"],s:2,r:"4",rir:null,pref:["kettlebell-swing","sidohopp-skater"]}]},
+ priming:{min:10,tip:"Full fart och full vila. Inga trötta set.",slots:[{p:["snabblyft"],s:3,r:"2",rir:null,pref:["speed-clean","kettlebell-swing"]},{p:["hopp"],s:3,r:"2",rir:null,pref:["boxhopp","upphopp-landning"]},{p:["hopp"],s:2,r:"3",rir:null,pref:["bandassisterade-hopp","sidohopp-skater"]}]},
+ rest:{slots:[]}
+};
+const LEVELS = [{key:"beginner",name:"Nybörjare",text:"Jag har knappt tränat på gym",level:1},{key:"intermediate",name:"Van",text:"Jag har tränat styrka en tid",level:2},{key:"experienced",name:"Mycket van",text:"Jag kan tekniken i de stora lyften",level:3}];
+const POS = [["V6","Vänstersexa"],["V9","Vänsternia"],["M9","Mittnia"],["H9","Högernia"],["H6","Högersexa"],["LS","Linjespelare"],["MV","Målvakt"]];
+const FOCUS = {explosivitet:"Explosivitet",underkropp:"Styrka i underkroppen",overkropp:"Styrka i överkroppen",axelstabilitet:"Axelstabilitet",rorlighet:"Rörlighet",lopstyrka:"Löpstyrka",bal:"Bålstabilitet",aterhamtning:"Återhämtning"};
+const tired = w => w ? [w.sleep<=2, w.energy<=2, w.rec<=2, w.pain>=4].filter(Boolean).length : 0;
+function genSession(day, prof, well){
+ const t = TPL[day.type] || TPL.rest, lvl = LEVELS.find(l=>l.key===prof.exp).level, notes = [];
+ let f = [1,.75,.5][Math.min(2,tired(well))];
+ if(tired(well)>=2) notes.push("Du verkar trött idag. Färre set och fler reps kvar än vanligt.");
+ else if(tired(well)===1) notes.push("Lite färre set idag utifrån hur du mår.");
+ const gymType = ["heavy","compensation","power","extra"].includes(day.type);
+ if(gymType && day.field==="hard"){ f*=.8; notes.push("Tuff planträning idag räknas in: färre set i gymmet."); }
+ if(gymType && day.compressed){ f*=.75; notes.push("Täta matcher: mindre volym. Fart och kvalitet går före."); }
+ f = Math.max(.5, f);
+ const used = new Set(), items = [];
+ for(const sl of t.slots){
+  const pool = EX.filter(e=>sl.p.includes(e.pattern) && fits(e,prof.eq,lvl) && !e.accessory && !used.has(e.slug));
+  const pick = (sl.pref||[]).map(s=>pool.find(e=>e.slug===s)).find(Boolean) || [...pool].sort((a,b)=>b.level-a.level||a.slug.localeCompare(b.slug))[0];
+  if(!pick) continue;
+  used.add(pick.slug);
+  const reps = pick.unit==="min" ? (sl.r.endsWith("min")?sl.r:"5 min") : pick.unit==="sek" ? (sl.r.endsWith(" s")?sl.r:"30 s") : (/min| s$/.test(sl.r) ? "8" : sl.r);
+  items.push({slug:pick.slug, sets:Math.max(1,Math.round(sl.s*f)), reps, rir: sl.rir===null?null:Math.min(5, sl.rir+(tired(well)?1:0)), ss:sl.ss||null});
+ }
+ ["A"].forEach(k=>{const g=items.filter(i=>i.ss===k); if(g.length===1) g[0].ss=null;});
+ return {type:day.type, label:day.label, minutes: t.min ? Math.round(t.min*(f<1?.85:1)) : 0, items, notes, tip:t.tip || (items.length && !["recovery","match"].includes(day.type) ? "Kvalitet före antal: avsluta serien när farten eller tekniken sjunker." : null), factor:f};
+}
+const dose = it => { const e = ex(it.slug); const a = `${it.sets} × ${it.reps}${e?.perSide?" per sida":""}`; return it.rir==null ? a : `${a} · ${it.rir} reps kvar`; };
+const defaultItem = (slug, k) => { const e = ex(slug); if(e?.unit==="sek") return {slug,sets:3,reps:"30 s",rir:null}; if(e?.unit==="min") return {slug,sets:1,reps:"5 min",rir:null};
+ return ({styrka:{slug,sets:3,reps:"6–12",rir:e?.loadable?2:null},power:{slug,sets:3,reps:"3–5",rir:null},explosivt:{slug,sets:3,reps:"3–5",rir:null},priming:{slug,sets:2,reps:"3",rir:null},skadeforebyggande:{slug,sets:2,reps:"10",rir:null},rorlighet:{slug,sets:2,reps:"10",rir:null}})[k] || {slug,sets:3,reps:"10",rir:e?.loadable?2:null}; };
+const startKg = {"knaboj-skivstang":70,"marklyft-trapbar":90,"banpress":55,"chins":0,"frivandning-hang":45,"speed-clean":40,"kettlebell-swing":20,"bulgarisk-utfallsboj":14,"hantelrodd":24,"marklyft":80,"latsdrag":50,"militarpress-hantlar":14};
+const firstNum = r => parseInt(String(r)) || 5;
+function toWorkout(title, type, label, items, src){
+ return {id:"w"+Date.now(), title, type, label, src:src||null, started:Date.now(),
+  items: items.map(it=>({...it, log: Array.from({length:it.sets}, ()=>({kg: ex(it.slug)?.loadable ? (startKg[it.slug] ?? 20) : "", reps: firstNum(it.reps), done:false}))}))};
+}
+
+/* ===== exempeldata: historik, lag och tränarpass ===== */
+function seedHistory(T, plan){
+ const days = buildPlan(plan, add(T,-56), add(T,-1)).filter(d=>d.session), h = [];
+ let k = 0, w = 0;
+ days.forEach((d,i)=>{
+  if(i%7===5) return;
+  const items = d.type==="heavy" ? [{slug:"knaboj-skivstang", sets:[{kg:62.5 + 2.5*(w++) - (w===4?2.5:0), reps:5, done:true}]}] : [];
+  h.push({id:"h"+(k++), date:d.date, type:d.type, label:d.label, title:TYPES[d.type].name, rpe:d.type==="heavy"?8:d.type==="power"?7:5, min:{heavy:42,power:24,explosive:16,priming:11,extra:15}[d.type]||20, items});
+ });
+ return h;
+}
+const TEAM = [
+ {name:"Tove", pos:"V9", shares:true, focus:["explosivitet","axelstabilitet"], wk:[3,4,4,3], md:"MD+1"},
+ {name:"Alex", pos:"H6", shares:true, focus:["axelstabilitet"], wk:[2,3,2,1], md:"MD+1", flag:"Färre pass senaste veckan"},
+ {name:"Noor", pos:"LS", shares:true, focus:["underkropp","bal"], wk:[4,4,3,4], md:"MD+2"},
+ {name:"Elin", pos:"MV", shares:true, focus:["rorlighet"], wk:[3,3,3,3], md:"MD+1"},
+ {name:"Sam", pos:"M9", shares:false, focus:[], wk:null, md:null},
+ {name:"Maja", pos:"H9", shares:true, focus:["lopstyrka"], wk:[1,2,3,3], md:"MD+1"},
+ {name:"Kim", pos:"V6", shares:true, focus:[], wk:[2,2,2,2], md:"Vila"}
+];
+const COACH_PASS = [
+ {id:"c1", name:"Lagets styrka MD+1", category:"styrka", note:"Kör tungt men rent. Sänk vikten hellre än att tappa tekniken.", items:[{slug:"marklyft",sets:4,reps:"6",rir:2},{slug:"latsdrag",sets:3,reps:"8–10",rir:2},{slug:"militarpress-hantlar",sets:3,reps:"8",rir:2},{slug:"farmers-walk",sets:3,reps:"30 m",rir:null}], share:{mode:"all",members:[]}},
+ {id:"c2", name:"Axelpass för Alex", category:"skadeforebyggande", note:"", items:[{slug:"facepull",sets:3,reps:"12",rir:null},{slug:"omvanda-flyes",sets:2,reps:"12",rir:null}], share:{mode:"some",members:["Alex"]}},
+ {id:"c3", name:"Landning och knäkontroll", category:"skadeforebyggande", note:"Lugnt tempo, stilla landningar.", items:[{slug:"partnerputt-landning",sets:2,reps:"5",rir:null},{slug:"enbensknaboj",sets:2,reps:"8",rir:null},{slug:"nordic-hamstring",sets:2,reps:"5",rir:null}], share:{mode:"some",members:["Tove","Maja"]}}
+].map(c=>({...c, items:c.items.filter(i=>ex(i.slug))}));
+const MINE = [{id:"p1", name:"Överkropp hemma", category:"eget", note:"", items:[{slug:"armhavningar",sets:3,reps:"10",rir:2},{slug:"facepull",sets:3,reps:"12",rir:2}]}];
+
+/* lagring */
+function store(prefix){
+ return {
+  get(k, d){ try{ const v = localStorage.getItem(prefix+k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem(prefix+k, JSON.stringify(v)); }catch{} }
+ };
+}
+
+</script>
+<script>
+{
+const st = store("gpA:");
+const T = todayYMD();
+const plan0 = st.get("plan", null) || seedPlan(T);
+const S = {
+ role: st.get("role","spelare"),
+ view: "idag",
+ plan: plan0,
+ prof: st.get("prof", {name:"Tove", pos:"V9", exp:"intermediate", eq:"gym", focus:["explosivitet","axelstabilitet"], shares:true}),
+ health: st.get("health", null) || seedHealth(T),
+ inj: st.get("inj", null) || seedInj(T),
+ rehab: st.get("rehab", null) || seedRehab(T),
+ hEdit: false,
+ hist: st.get("hist", null) || seedHistory(T, plan0),
+ mine: st.get("mine", MINE),
+ coach: st.get("coach", COACH_PASS),
+ active: st.get("active", null),
+ sheet: null, bankCat: "styrka", bankQ: "", passTab: "mina", sel: null, rest: null, toast: null
+};
+if(!S.plan.team) S.plan.team = {};
+const save = () => { for(const k of ["role","plan","prof","health","inj","rehab","hist","mine","coach","active"]) st.set(k, S[k]); };
+const $ = id => document.getElementById(id);
+const md = (d, big) => `<span class="md t-${d.type}"${big?' style="height:34px;min-width:70px;font-size:18px"':''}>${esc(d.label||"–")}</span>`;
+const planDays = (a,b) => buildPlan(S.plan, a, b);
+const dayOf = d => planDays(d,d)[0];
+const loggedOn = d => S.hist.filter(h => h.date === d);
+const myShared = () => S.coach.filter(c => c.share.mode==="all" || (c.share.mode==="some" && c.share.members.includes(S.prof.name)));
+
+const TABS_P = [["idag","Idag"],["plan","Matchcykeln"],["pass","Mina pass"],["ovningar","Övningar"],["utveckling","Utveckling"],["halsa","Hälsa"],["lag","Lag och profil"]];
+const TABS_C = [["laget","Laget"],["lagpass","Lagets pass"],["ovningar","Övningar"]];
+
+function render(){
+ const tabs = S.role==="tranare" ? TABS_C : TABS_P;
+ if(!tabs.some(t=>t[0]===S.view)) S.view = tabs[0][0];
+ $("tabs").innerHTML = tabs.map(([k,n]) => `<button data-a="go" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${n}</button>`).join("");
+ $("r-sp").setAttribute("aria-pressed", S.role==="spelare"); $("r-tr").setAttribute("aria-pressed", S.role==="tranare");
+ $("live").classList.toggle("on", !!S.active && S.role==="spelare");
+ if(S.active){ const all = S.active.items.flatMap(i=>i.log), d = all.filter(s=>s.done).length; $("livet").textContent = `Pass pågår · ${d}/${all.length} set · Fortsätt`; }
+ $("main").innerHTML = VIEWS[S.view]();
+ renderLayer();
+ if(S.view==="utveckling") drawChart();
+}
+function renderLayer(){
+ let h = "";
+ if(S.active && S.active.open) h += focusView();
+ else if(S.sheet) h += `<div class="ov" data-a="closeov"><div class="panel" data-stop>${SHEETS[S.sheet.k]()}</div></div>`;
+ if(S.toast) h += `<div class="toast" role="status">${esc(S.toast)}</div>`;
+ $("layer").innerHTML = h;
+}
+function toast(t){ S.toast = t; renderLayer(); clearTimeout(toast.t); toast.t = setTimeout(()=>{S.toast=null; renderLayer();}, 2600); }
+
+/* ---------- IDAG ---------- */
+function sessionFor(d){ return genSession(d, S.prof, d.date===T ? (S.health[T]||null) : null); }
+function nextSessionDay(){ return planDays(T, add(T,14)).find(d => d.session); }
+const VIEWS = {};
+VIEWS.idag = () => {
+ const d = dayOf(T), s = d.session ? sessionFor(d) : null, logged = loggedOn(T);
+ const nx = d.next, nd = nextSessionDay();
+ const greet = new Date().getHours() < 11 ? "God morgon" : new Date().getHours() < 17 ? "Hej" : "God kväll";
+ let side;
+ if(s){
+  side = `<div class="pillrow"><span class="pill">${s.minutes} min</span>${d.field?`<span class="pill ball">${BALL} Handboll, ${({light:"lätt",normal:"normal",hard:"tuff"})[d.field]}</span>`:""}${d.compressed?'<span class="pill">Täta matcher</span>':""}</div>
+  <ol>${s.items.map((it,i)=>`<li><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}${it.ss?` · superset ${it.ss}`:""}</span></div></li>`).join("")}</ol>
+  ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}
+  ${logged.length ? `<p class="done">✓ Du har loggat ${esc(logged[0].title.toLowerCase())} idag.</p>` : ""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
+   ${S.active ? `<button class="btn pri" data-a="resume">Fortsätt passet som pågår</button>` : `<button class="btn pri" data-a="startDay" data-v="${T}">Starta passet</button>`}
+   <button class="btn ghost" data-a="day" data-v="${T}">Anpassa</button>
+  </div>`;
+ } else {
+  side = `<p style="margin:0">${esc(describe(d.type))}</p>
+  ${nd ? `<div class="box soft"><span class="small" style="color:var(--mute);font-size:13px">Nästa gympass</span><div style="display:flex;gap:10px;align-items:center;margin-top:6px">${md(nd)}<b>${esc(WDL[wdIdx(nd.date)])} · ${esc(TYPES[nd.type].name)}</b></div></div>` : ""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn" data-a="go" data-v="pass">Kör ett eget pass</button></div>`;
+ }
+ const last = S.plan.matches.filter(m=>m.date<=T).sort((a,b)=>a.date<b.date?1:-1)[0];
+ const ups = S.plan.matches.filter(m=>m.date>T).sort((a,b)=>a.date<b.date?-1:1);
+ const from = last && diff(last.date,T)<=1 ? last.date : add(T,-1);
+ let to = ups[1] ? ups[1].date : ups[0] ? add(ups[0].date,3) : add(T,6);
+ if(to > add(from,13)) to = add(from,13);
+ const cyc = planDays(from, to);
+ return `<p class="lead" style="margin-bottom:10px">${greet}, ${esc(S.prof.name)}. ${nx ? `${nx.date===T?"Match idag":`${diff(T,nx.date)} dagar till`} <b>${esc(nx.opponent)}</b>.` : "Ingen match inlagd."}</p>
+ <section class="poster t-${d.type}" aria-label="Dagens pass">
+  <div class="big"><div class="kick">${esc(WDL[wdIdx(T)])} ${esc(fmt(T,{day:"numeric",month:"long"}))}</div>
+   <div><div class="lbl">${esc(d.label || "–")}</div><div class="nm">${esc(TYPES[d.type].name)}</div></div></div>
+  <div class="side">${side}</div>
+ </section>
+ ${rehabBlock()}
+ ${injNudge()}
+ ${healthBlock()}
+ <h2>Matchcykeln <small>Nu och nästa cykel${ups[0]?`, till ${esc((ups[1]||ups[0]).opponent)}`:""}. ${BALL} = handbollsträning.</small></h2>
+ <div class="cycle compact">${cyc.map(dayRow).join("")}</div>
+ <p style="margin-top:12px"><button class="link" data-a="go" data-v="plan">Hela kalendern och fler matcher</button></p>`;
+};
+const SHORT = {match:"Uppvärmningen är träning.", recovery:"Rörlighet, rehab eller lugn cykel.", compensation:"Extra tungt när du spelat lite.", heavy:"Få men tunga set, helkropp.", power:"Snabba lyft och hopp.", extra:"Kort pass, skadeförebyggande.", explosive:"Hopp och kast, ingen trötthet.", priming:"Låg volym, väck kroppen.", rest:"Ingen gymträning."};
+function dayRow(d){
+ const lg = loggedOn(d.date), past = d.date < T;
+ const marks = [d.match ? `<span class="opp">mot ${esc(d.match.opponent)}</span>` : "",
+  ballOn(d) ? `<span class="ballm">${BALL} Handboll${d.field==="hard"?", tuff":d.field==="light"?", lätt":""}</span>` : "",
+  lg.length ? `<span class="done">✓ Loggat</span>` : ""].filter(Boolean).join("");
+ const right = d.session && !past && !lg.length ? (TYPES[d.type].min||"") : "";
+ return `<button class="dayrow${d.match?" match":""}" data-a="day" data-v="${d.date}" ${d.date===T?'aria-current="date"':''}>
+  <span class="d">${esc(WD[wdIdx(d.date)])} ${esc(fmt(d.date,{day:"numeric"}))}<span>${d.date===T?"Idag":esc(fmt(d.date,{month:"short"}))}</span></span>
+  ${md(d)}
+  <span class="w"><b>${esc(TYPES[d.type].name)}</b><span>${esc(SHORT[d.type])}</span>${marks?`<span class="mk">${marks}</span>`:""}</span>
+  <span class="r">${right}</span></button>`;
+}
+
+/* ---------- MATCHCYKELN (kalender) ---------- */
+VIEWS.plan = () => {
+ const a = monday(T), days = planDays(add(a,-7), add(a,27));
+ let h = "", wk = "";
+ for(const d of days){
+  const m = monday(d.date);
+  if(m!==wk){ wk = m; h += `<div class="weekhead">${m===monday(T)?"Den här veckan":m===add(monday(T),7)?"Nästa vecka":m<monday(T)?"Förra veckan":"Vecka från "+esc(fmt(m))}</div>`; }
+  h += dayRow(d);
+ }
+ return `<h1>Matchcykeln</h1><p class="lead">Lägg in matcher och planträningar. Appen sätter MD-etiketter på dina gymdagar: MD+1 tung styrka, MD+2 power, MD-2 explosivt, MD-1 priming och vila dagen efter match.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ink" data-a="sheet" data-v="match">+ Match</button><button class="btn" data-a="day" data-v="${T}">+ Planträning eller gymdag</button></div>
+ <div style="margin-top:14px">${h}</div>`;
+};
+
+/* ---------- PASS ---------- */
+function passCard(p, from){
+ const c = cat(p.category);
+ return `<button class="card" data-a="sheet" data-v="pass:${from}:${p.id}"><span style="display:flex;gap:8px;align-items:center"><span class="md t-${c.type}">${esc(c.md||c.name)}</span>${c.md?`<span class="s" style="font-size:13px;color:var(--mute);font-weight:700">${esc(c.name)}</span>`:""}<span class="s" style="margin-left:auto">${p.items.length} övn.</span></span>
+ <b>${esc(p.name)}</b><span class="s">${p.items.map(i=>esc(ex(i.slug)?.name)).join(" · ")}</span>
+ ${from==="coach" && S.role==="spelare" ? `<div style="margin-top:8px"><span class="tag">${p.share.mode==="all"?"Hela laget":"Till dig"}</span></div>` : ""}
+ ${from==="coach" && S.role==="tranare" ? `<div style="margin-top:8px"><span class="tag">${p.share.mode==="all"?"Hela laget":p.share.mode==="some"?esc(p.share.members.join(", ")):"Inte delat"}</span></div>` : ""}</button>`;
+}
+VIEWS.pass = () => {
+ const sh = myShared(), list = S.passTab==="mina" ? S.mine : sh;
+ return `<h1>Mina pass</h1><p class="lead">Dina sparade pass och pass som tränaren delat. Starta direkt eller ändra för din egen del.</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <div class="seg"><button data-a="passTab" data-v="mina" aria-pressed="${S.passTab==="mina"}">Mina (${S.mine.length})</button><button data-a="passTab" data-v="tranare" aria-pressed="${S.passTab==="tranare"}">Från tränaren (${sh.length})</button></div>
+  <button class="btn pri sm" data-a="newPass" style="margin-left:auto">+ Nytt pass</button></div>
+ <div class="grid2" style="margin-top:16px">${list.length ? list.map(p=>passCard(p, S.passTab==="mina"?"mine":"coach")).join("") : `<div class="empty">${S.passTab==="mina"?"Inga sparade pass än. Bygg ett med övningar från banken.":"Inga pass från tränaren än."}</div>`}</div>`;
+};
+VIEWS.lagpass = () => `<h1>Lagets pass</h1><p class="lead">Gör pass och dela dem med hela laget eller enskilda spelare. Spelarna kan ändra övningar för sin egen del.</p>
+ <button class="btn pri" data-a="newPass">+ Nytt pass</button>
+ <div class="grid2" style="margin-top:16px">${S.coach.map(p=>passCard(p,"coach")).join("")}</div>`;
+
+/* ---------- ÖVNINGAR ---------- */
+function bankList(pick){
+ const q = S.bankQ.trim().toLowerCase();
+ const b = BANK.find(x=>x.key===S.bankCat);
+ let items = EX.filter(e => q ? `${e.name} ${CATN[e.category]} ${e.why}`.toLowerCase().includes(q) : inBank(b,e));
+ const row = e => `<button class="exrow" data-a="${pick?"pickEx":"sheet"}" data-v="${pick?e.slug:"ex:"+e.slug}"><span><b>${esc(e.name)}</b><span>${esc(e.why)}</span></span><span class="lvl">${esc(NEEDS_NAME[e.needs].split(" (")[0])}${pick?" · Lägg till":""}</span></button>`;
+ if(!items.length) return `<p class="empty">Inga övningar hittades.</p>`;
+ if(!q && b.groups) return b.groups.map(g=>{const xs=items.filter(e=>g.patterns.includes(e.pattern)); return xs.length?`<div class="grp">${g.name}</div>${xs.map(row).join("")}`:"";}).join("");
+ return items.map(row).join("");
+}
+function bankIdx(){ return BANK.map(b=>`<button data-a="bankCat" data-v="${b.key}" aria-pressed="${S.bankCat===b.key && !S.bankQ}"><span>${b.md?`<span class="md t-${b.type}" style="min-width:46px;height:22px;font-size:12px;margin-right:8px">${b.md}</span>`:""}${b.name}</span><small style="color:var(--mute)">${EX.filter(e=>inBank(b,e)).length}</small></button>`).join(""); }
+VIEWS.ovningar = () => {
+ const b = BANK.find(x=>x.key===S.bankCat);
+ return `<h1>Övningar</h1><p class="lead">Banken är sorterad efter passtyp, så du ser vad som passar MD+1, MD+2, MD-2 och MD-1.</p>
+ <div class="field" style="max-width:420px"><input class="in" id="bq" data-i="bankQ" placeholder="Sök övning" value="${esc(S.bankQ)}" aria-label="Sök övning"></div>
+ <div class="bank"><div class="idx">${bankIdx()}</div><div id="banklist"><p style="margin:0 0 6px;color:var(--mute)">${S.bankQ?"Sökresultat":esc(b.dose)}</p>${bankList(false)}</div></div>`;
+};
+
+/* ---------- UTVECKLING ---------- */
+VIEWS.utveckling = () => {
+ const wk = []; for(let i=7;i>=0;i--){ const m = add(monday(T),-7*i); wk.push({m, n:S.hist.filter(h=>monday(h.date)===m).length}); }
+ const last4 = wk.slice(-5,-1).reduce((a,b)=>a+b.n,0);
+ const sq = S.hist.flatMap(h=>h.items.filter(i=>i.slug==="knaboj-skivstang").map(i=>({date:h.date, kg:Math.max(...i.sets.filter(s=>s.done).map(s=>s.kg))}))).filter(x=>isFinite(x.kg));
+ const best = sq.length ? Math.max(...sq.map(x=>x.kg)) : 0, first = sq[0]?.kg || 0;
+ const per = ["MD+1","MD+2","MD-2","MD-1","Extra"].map(l=>({l, n:S.hist.filter(h=>h.label===l).length}));
+ const mx = Math.max(1,...per.map(p=>p.n)), mxw = Math.max(1,...wk.map(w=>w.n));
+ const ty = {"MD+1":"heavy","MD+2":"power","MD-2":"explosive","MD-1":"priming","Extra":"extra"};
+ return `<h1>Utveckling</h1><p class="lead">Kurvor och historik från dina loggade pass.</p>
+ <div class="grid3"><div class="kpi"><div class="v">${last4}</div><p>gympass senaste fyra veckorna</p></div>
+ <div class="kpi"><div class="v">${best}<small> kg</small></div><p>bästa set i knäböj, 5 reps, 2 kvar${first?` (+${best-first} kg sedan start)`:""}</p></div>
+ <div class="kpi"><div class="v">${S.hist.length}</div><p>loggade pass totalt</p></div></div>
+ <h2>Knäböj med skivstång <small>bästa set per vecka</small></h2>
+ <div class="fig" id="fig" data-pts='${esc(JSON.stringify(sq))}'><svg id="chart" role="img" aria-label="Graf över bästa set i knäböj"></svg></div>
+ <div class="grid2"><div><h2>Pass per vecka</h2><div class="bars">${wk.map(w=>`<div class="bar"><span>${esc(fmt(w.m))}</span><i style="width:${w.n/mxw*100}%;--c:var(--blue)"></i><em>${w.n}</em></div>`).join("")}</div></div>
+ <div><h2>Pass per MD-dag</h2><div class="bars">${per.map(p=>`<div class="bar"><span class="md t-${ty[p.l]}">${p.l}</span><i style="width:${p.n/mx*100}%;--c:var(--ink)"></i><em>${p.n}</em></div>`).join("")}</div>
+ <h2>Senaste pass</h2>${S.hist.slice(-5).reverse().map(h=>`<div class="it"><span class="md t-${h.type}" style="min-width:0">${esc(h.label)}</span><div><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10</span></div><span></span></div>`).join("")}</div></div>
+ <p class="sample">Historiken är exempeldata för demon. Dina egna loggade pass läggs till här.</p>`;
+};
+function drawChart(){
+ const s = $("chart"); if(!s) return;
+ const draw = () => {
+  if(!$("fig")) return;
+  const pts = JSON.parse($("fig").dataset.pts||"[]"), W = s.clientWidth, H = s.clientHeight, p = {l:40,r:16,t:16,b:28};
+  if(!pts.length || !W){ s.innerHTML=""; return; }
+  const ys = pts.map(x=>x.kg), lo = Math.floor((Math.min(...ys)-5)/5)*5, hi = Math.ceil((Math.max(...ys)+5)/5)*5;
+  const X = i => p.l + (W-p.l-p.r) * (pts.length===1?.5:i/(pts.length-1)), Y = v => p.t + (H-p.t-p.b) * (1-(v-lo)/(hi-lo));
+  let g = ""; for(let v=lo; v<=hi; v+=5){ g += `<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--hair)"/><text x="${p.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`; }
+  const path = pts.map((x,i)=>`${i?"L":"M"}${X(i)},${Y(x.kg)}`).join("");
+  const lab = W>520 ? pts.map((x,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mute)">${fmt(x.date)}</text>`).join("") : "";
+  s.innerHTML = g + `<path d="${path}" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linejoin="round"/>` + pts.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.kg)}" r="5" fill="var(--bg)" stroke="var(--blue)" stroke-width="3"/>`).join("") + lab + `<text x="${X(pts.length-1)-4}" y="${Y(ys.at(-1))-12}" text-anchor="end" font-weight="800" font-size="14" fill="var(--ink)">${ys.at(-1)} kg</text>`;
+ };
+ if(drawChart.ro) drawChart.ro.disconnect();
+ drawChart.ro = new ResizeObserver(draw); drawChart.ro.observe(s);
+}
+
+/* ---------- LAG OCH PROFIL ---------- */
+VIEWS.lag = () => {
+ const p = S.prof;
+ return `<h1>Lag och profil</h1><p class="lead">Om dig, vad du delar med laget och dina data.</p>
+ <div class="grid2"><div class="box">
+  <div class="field"><label for="pn">Namn</label><input class="in" id="pn" data-i="prof.name" value="${esc(p.name)}" placeholder="Förnamn eller smeknamn"></div>
+  <div class="field"><span class="l">Position</span><div class="chips">${POS.map(([k,n])=>`<button class="chip" data-a="prof" data-v="pos:${k}" aria-pressed="${p.pos===k}" title="${n}">${k}</button>`).join("")}</div></div>
+  <div class="field"><span class="l">Vana av styrketräning</span><div class="chips">${LEVELS.map(l=>`<button class="chip" data-a="prof" data-v="exp:${l.key}" aria-pressed="${p.exp===l.key}">${l.name}</button>`).join("")}</div></div>
+  <div class="field"><span class="l">Utrustning</span><div class="chips">${Object.entries(NEEDS_NAME).map(([k,n])=>`<button class="chip" data-a="prof" data-v="eq:${k}" aria-pressed="${p.eq===k}">${n}</button>`).join("")}</div></div>
+  <div class="field"><span class="l">Fokus <small style="color:var(--mute);font-weight:500">högst tre</small></span><div class="chips">${Object.entries(FOCUS).map(([k,n])=>`<button class="chip" data-a="focus" data-v="${k}" aria-pressed="${p.focus.includes(k)}">${n}</button>`).join("")}</div></div>
+ </div><div>
+  <div class="box"><span class="tag">Mina lag</span><h3 style="font:900 28px/1 Archivo;font-variation-settings:'wdth' 70;text-transform:uppercase;margin:10px 0 6px">F15 Testlaget</h3>
+   <p style="margin:0 0 12px;color:var(--mute)">Du delar: antal pass per vecka och fokus. Mående och anteckningar delas aldrig.</p>
+   <div class="seg"><button data-a="shares" data-v="1" aria-pressed="${p.shares}">Dela med tränaren</button><button data-a="shares" data-v="0" aria-pressed="${!p.shares}">Dela inte</button></div>
+   <p><button class="link" data-a="peek">Se vad tränaren ser</button></p></div>
+  <div class="box soft" style="margin-top:16px"><b>Dina data</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Allt i demon sparas bara i den här webbläsaren.</p>
+   <button class="btn sm ghost" data-a="reset">Återställ demon</button></div>
+ </div></div>`;
+};
+function teamTable(){
+ const rows = TEAM.map(t => t.name===S.prof.name ? {...t, shares:S.prof.shares, focus:S.prof.focus, pos:S.prof.pos} : t);
+ return `<table><thead><tr><th>Spelare</th><th>Pos.</th><th class="hide-s">Fyra veckor</th><th style="text-align:right">Pass v.</th><th>Fokus</th></tr></thead><tbody>
+ ${rows.map(t=>`<tr><td><b>${esc(t.name)}</b>${t.flag?`<div style="font-size:12px;color:var(--org);font-weight:700">${esc(t.flag)}</div>`:""}</td><td>${esc(t.pos)}</td>
+ <td class="hide-s">${t.shares&&t.wk?`<span class="spark">${t.wk.map(n=>`<i style="height:${n/4*100}%"></i>`).join("")}</span>`:`<span style="color:var(--mute)">Delar inte pass</span>`}</td>
+ <td class="n">${t.shares&&t.wk?t.wk.at(-1):"–"}</td><td style="font-size:13px">${t.shares&&t.focus.length?t.focus.map(f=>esc(FOCUS[f])).join(", "):'<span style="color:var(--mute)">Delar inte fokus</span>'}</td></tr>`).join("")}</tbody></table>`;
+}
+VIEWS.laget = () => {
+ const nx = planDays(T,add(T,14)).find(d=>d.match);
+ const sh = TEAM.filter(t=>t.shares&&t.wk), avg = (sh.reduce((a,t)=>a+t.wk.at(-1),0)/sh.length).toFixed(1);
+ return `<h1>F15 Testlaget</h1><p class="lead">Så här ser tränaren gruppen. Bara det spelaren valt att dela syns.</p>
+ <div class="grid3"><div class="kpi"><div class="v">${avg}</div><p>gympass per spelare, senaste veckan</p></div>
+ <div class="kpi"><div class="v">${sh.length}<small>/${TEAM.length}</small></div><p>spelare delar sin träning</p></div>
+ <div class="kpi"><div class="v">${nx?diff(T,nx.date):"–"}<small> dagar</small></div><p>${nx?`till ${esc(nx.match.opponent)}`:"ingen match inlagd"}</p></div></div>
+ <h2>Spelarna</h2>${teamTable()}
+ ${coachExtras()}
+ <p class="sample">Spelare och siffror är exempeldata.</p>`;
+};
+
+/* ---------- ARK ---------- */
+const SHEETS = {};
+SHEETS.day = () => {
+ const d = dayOf(S.sheet.date), s = d.session ? genSession(d, S.prof, d.date===T?(S.health[T]||null):null) : null, lg = loggedOn(d.date);
+ const f = d.field || "";
+ return `<button class="x" data-a="close">Stäng</button>
+ <div style="margin-top:16px">${md(d,true)}</div>
+ <h3>${esc(WDL[wdIdx(d.date)])} ${esc(fmt(d.date,{day:"numeric",month:"long"}))}</h3>
+ <p style="margin:0 0 6px;font-weight:800">${esc(TYPES[d.type].name)}${TYPES[d.type].min?` · ${TYPES[d.type].min}`:""}</p>
+ <p style="margin:0 0 14px;color:var(--mute)">${esc(describe(d.type))}</p>
+ ${d.match ? `<div class="box soft"><b>Match mot ${esc(d.match.opponent)}</b>
+   <label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" data-a="little" data-v="${d.match.id}" ${d.match.little?"checked":""} style="width:22px;height:22px"> Jag spelade lite eller inte alls</label>
+   <p style="font-size:13px;color:var(--mute);margin:6px 0 10px">Då blir dagen efter ett extra tungt pass i stället för vila.</p>
+   <button class="btn sm ghost" data-a="delMatch" data-v="${d.match.id}">Ta bort matchen</button></div>` : `
+ <div class="field"><span class="l">Gympass den här dagen</span><div class="seg"><button data-a="gym" data-v="1" aria-pressed="${d.gym}">Ja</button><button data-a="gym" data-v="0" aria-pressed="${!d.gym}">Nej</button></div></div>
+ <div class="field"><span class="l">${BALL} Handbollsträning</span><div class="chips">${[["","Ingen"],["light","Lätt"],["normal","Normal"],["hard","Tuff"]].map(([k,n])=>`<button class="chip" data-a="field" data-v="${k}" aria-pressed="${f===k}">${n}</button>`).join("")}</div>
+  ${d.teamBall?`<p class="sample" style="margin:0">Tränaren har lagt in lagträning den här dagen.${S.plan.field[d.date]==="none"?" Du har markerat att du inte är med.":""}</p>`:""}</div>`}
+ ${s ? `<h2 style="margin-top:20px">Passet <small>${s.minutes} min</small></h2>${s.items.map((it,i)=>`<div class="it"><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}</span></div><span></span></div>`).join("")}
+ ${s.notes.map(n=>`<div class="note" style="margin-top:10px">${esc(n)}</div>`).join("")}
+ ${s.tip?`<p style="font-size:14px;color:var(--mute)">${esc(s.tip)}</p>`:""}
+ ${lg.length?`<p class="done">✓ Loggat: ${esc(lg[0].title)}</p>`:""}
+ <button class="btn pri" style="width:100%;margin-top:10px" data-a="startDay" data-v="${d.date}" ${S.active?"disabled":""}>${S.active?"Ett pass pågår redan":"Starta passet"}</button>` : ""}`;
+};
+SHEETS.match = () => `<button class="x" data-a="close">Avbryt</button><h3>Ny match</h3>
+ <div class="field"><label for="md">Datum</label><input class="in" type="date" id="md" value="${add(T,3)}"></div>
+ <div class="field"><label for="mo">Motstånd</label><input class="in" id="mo" placeholder="Vilket lag möter ni?"></div>
+ <button class="btn pri" data-a="addMatch" style="width:100%">Spara</button>`;
+SHEETS.ex = () => { const e = ex(S.sheet.slug); return `<button class="x" data-a="close">Stäng</button>
+ <p style="margin:16px 0 0"><span class="tag">${esc(CATN[e.category])}</span> <span class="tag">${esc(NEEDS_NAME[e.needs])}</span></p>
+ <h3>${esc(e.name)}</h3><p>${esc(e.instruction)}</p>
+ <h2>Vanliga fel</h2><ul style="margin:0;padding-left:20px">${e.mistakes.map(m=>`<li>${esc(m)}</li>`).join("")}</ul>
+ <h2>Därför hjälper den dig</h2><p style="margin:0">${esc(e.why)}</p>`; };
+SHEETS.peek = () => `<button class="x" data-a="close">Stäng</button><h3>Det tränaren ser</h3><p style="color:var(--mute)">Så här ser tränaren gruppen. Bara det spelaren valt att dela syns.</p>${teamTable()}`;
+SHEETS.pick = () => `<button class="x" data-a="sheet" data-v="back">‹ Tillbaka till passet</button><h3>Lägg till övning</h3>
+ <div class="field"><input class="in" data-i="bankQ" id="bq" placeholder="Sök övning" value="${esc(S.bankQ)}"></div>
+ <div class="chips" style="margin-bottom:10px">${BANK.map(b=>`<button class="chip" data-a="bankCat" data-v="${b.key}" aria-pressed="${S.bankCat===b.key&&!S.bankQ}">${b.md?b.md+" · ":""}${b.name}</button>`).join("")}</div>
+ <div id="banklist">${bankList(true)}</div>`;
+const swapOpts = (slug, eq) => { const e = ex(slug), ok = n => n.slug!==slug && fits(n, eq, 3) && !n.accessory;
+ const same = EX.filter(n => ok(n) && n.pattern===e.pattern), cat = EX.filter(n => ok(n) && n.pattern!==e.pattern && n.category===e.category);
+ return {same, cat}; };
+const swapRow = (i,a) => `<button class="exrow" data-a="doSwap" data-v="${i}:${a.slug}"><span><b>${esc(a.name)}</b><span>${esc(NEEDS_NAME[a.needs])}</span></span><span class="lvl">Välj</span></button>`;
+SHEETS.pass = () => {
+ const ed = S.sheet.ed, mode = S.sheet.from, coach = S.role==="tranare", readonly = mode==="coach" && !coach;
+ const c = cat(ed.category);
+ return `<button class="x" data-a="close">Stäng</button>
+ ${readonly ? `<div style="margin-top:16px"><span class="md t-${c.type}">${esc(c.md||c.name)}</span> <span class="tag">Från tränaren</span></div><h3>${esc(ed.name)}</h3>${ed.note?`<div class="note">${esc(ed.note)}</div>`:""}
+  <p style="font-size:14px;color:var(--mute)">Justera, byt eller slumpa övningar för din egen del. Det blir din kopia, tränarens pass ändras inte.</p>` :
+ `<h3>${S.sheet.isNew?"Nytt pass":"Ändra pass"}</h3>
+ <div class="field"><label for="tn">Namn</label><input class="in" id="tn" data-i="ed.name" value="${esc(ed.name)}" maxlength="60" placeholder="T.ex. Styrka helkropp"></div>
+ <div class="field"><span class="l">Kategori</span><div class="chips">${CATS.map(k=>`<button class="chip" data-a="edCat" data-v="${k.key}" aria-pressed="${ed.category===k.key}">${k.md?k.md+" · ":""}${k.name}</button>`).join("")}</div></div>
+ <div class="field"><label for="tno">Anteckning <small style="color:var(--mute);font-weight:500">frivilligt</small></label><textarea class="in" id="tno" data-i="ed.note" maxlength="500">${esc(ed.note)}</textarea></div>`}
+ ${coach ? `<div class="field"><span class="l">Vem får passet? · F15 Testlaget</span><div class="seg"><button data-a="share" data-v="all" aria-pressed="${ed.share.mode==="all"}">Hela laget</button><button data-a="share" data-v="some" aria-pressed="${ed.share.mode==="some"}">Välj spelare</button><button data-a="share" data-v="none" aria-pressed="${ed.share.mode==="none"}">Inte delat</button></div>
+  ${ed.share.mode==="some"?`<div class="chips" style="margin-top:8px">${TEAM.map(t=>`<button class="chip" data-a="member" data-v="${t.name}" aria-pressed="${ed.share.members.includes(t.name)}">${t.name}</button>`).join("")}</div>`:""}</div>` : ""}
+ <h2 style="margin-top:18px">Övningar <small>${ed.items.length} st</small></h2>
+ ${ed.items.map((it,i)=>{const e=ex(it.slug), open=S.sheet.open===i, so=S.sheet.swap===i?swapOpts(it.slug,coach?"gym":S.prof.eq):null;
+  return `<div class="it exed${S.sheet.flash===i?" flash":""}"><span class="n">${i+1}</span><div><b>${esc(e.name)}</b><span>${esc(dose(it))}</span></div>
+  <div class="rowbtns"><button class="rb" data-a="openIt" data-v="${i}" aria-pressed="${open}">Justera</button><button class="rb" data-a="swap" data-v="${i}" aria-pressed="${S.sheet.swap===i}">Byt</button><button class="rb dice" data-a="dice" data-v="${i}" aria-label="Slumpa en annan övning" title="Slumpa en annan övning">${DICE}</button></div></div>
+  ${open?`<div class="edit"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><span><span style="font-size:13px;font-weight:800;display:block">Set</span><span class="step"><button data-a="itSets" data-v="${i}:-1" aria-label="Färre set">−</button><b>${it.sets}</b><button data-a="itSets" data-v="${i}:1" aria-label="Fler set">+</button></span></span>
+   <label style="font-size:13px;font-weight:800">Reps<input class="in" style="height:40px;width:100px;display:block" data-i="it.${i}.reps" value="${esc(it.reps)}"></label>
+   <label style="font-size:13px;font-weight:800">Reps kvar i tanken<input class="in" style="height:40px;width:100px;display:block" data-i="it.${i}.rir" value="${it.rir??""}" inputmode="numeric"></label></div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-a="move" data-v="${i}:-1" aria-label="Flytta upp">↑</button><button class="btn sm ghost" data-a="move" data-v="${i}:1" aria-label="Flytta ner">↓</button><button class="btn sm ghost" data-a="rmIt" data-v="${i}">Ta bort</button><button class="btn sm ghost" data-a="openIt" data-v="${i}">Klar</button></div></div>`:""}
+  ${so?`<div class="swapl">${so.same.length?`<div class="grp">Samma rörelse</div>`:""}${so.same.map(a=>swapRow(i,a)).join("")}${so.cat.length?`<div class="grp">Fler i ${esc(CATN[e.category].toLowerCase())}</div>`:""}${so.cat.map(a=>swapRow(i,a)).join("")}${!so.same.length&&!so.cat.length?`<p style="font-size:14px;color:var(--mute)">Inga andra övningar i samma kategori passar din utrustning.</p>`:""}</div>`:""}`;}).join("")}
+ <p><button class="link" data-a="sheet" data-v="pick">+ Lägg till övning</button></p>
+ ${S.sheet.err?`<div class="note">${esc(S.sheet.err)}</div>`:""}
+ <div style="display:grid;gap:8px;margin-top:14px">
+  ${!coach?`<button class="btn pri" data-a="startPass" ${S.active?"disabled":""}>${S.active?"Ett pass pågår redan":S.sheet.dirty&&readonly?"Starta med ändringarna":"Starta passet"}</button>`:""}
+  ${readonly?`<button class="btn" data-a="copyPass">Spara som mitt eget pass</button>`:`<button class="btn ${coach?"pri":""}" data-a="savePass">${S.sheet.dirty||S.sheet.isNew?"Spara passet":"Inga ändringar"}</button>`}
+  ${!readonly&&!S.sheet.isNew?`<button class="btn ghost" data-a="delPass">Ta bort passet</button>`:""}
+ </div>`;
+};
+
+/* ---------- HÄLSA: hälsokollen, skador och rehab ---------- */
+const DICE = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.3" cy="8.3" r="1.6" fill="currentColor"/><circle cx="15.7" cy="15.7" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="15.7" cy="8.3" r="1.6" fill="currentColor"/><circle cx="8.3" cy="15.7" r="1.6" fill="currentColor"/></svg>`;
+const BALL = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 9c4 2 12 2 16 0M4 15c4-2 12-2 16 0M12 2.5c-3.2 4-3.2 15 0 19" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>`;
+const HQ = [
+ {k:"sleep", n:"Sömn", q:"Hur har du sovit?", lo:"Mycket dåligt", hi:"Mycket bra"},
+ {k:"energy", n:"Energi", q:"Hur är din energinivå idag?", lo:"Mycket låg", hi:"Mycket hög"},
+ {k:"rec", n:"Återhämtning", q:"Hur återhämtad känner du dig idag?", lo:"Inte alls återhämtad", hi:"Helt återhämtad"},
+ {k:"pain", n:"Besvär", q:"Hur mycket besvär har du i kroppen idag?", lo:"Inga besvär", hi:"Mycket stora besvär"}];
+const nowHM = () => new Intl.DateTimeFormat("sv-SE",{timeZone:TZ,hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date());
+const plusH = (hm, h) => { const [a,b] = hm.split(":").map(Number); return `${String(Math.min(23,a+h)).padStart(2,"0")}:${String(b).padStart(2,"0")}`; };
+const ballOn = d => !!d.field;
+
+function spark(days, getV, lo, hi, color, opts={}){
+ const W = 300, H = opts.h || 74, pl = 22, pr = 6, pt = 8, pb = 16, n = days.length;
+ const X = i => pl + (W-pl-pr) * (n===1 ? .5 : i/(n-1)), Y = v => pt + (H-pt-pb) * (1-(v-lo)/(hi-lo));
+ const segs = []; let cur = [];
+ days.forEach((d,i)=>{ const v = getV(d); if(v==null){ if(cur.length) segs.push(cur); cur=[]; } else cur.push([X(i),Y(v.v ?? v),v]); });
+ if(cur.length) segs.push(cur);
+ let g = `<line x1="${pl}" x2="${W-pr}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="var(--hair)"/><line x1="${pl}" x2="${W-pr}" y1="${Y(hi)}" y2="${Y(hi)}" stroke="var(--hair)"/>
+  <text x="${pl-5}" y="${Y(hi)+4}" text-anchor="end" font-size="10" fill="var(--mute)">${hi}</text><text x="${pl-5}" y="${Y(lo)+4}" text-anchor="end" font-size="10" fill="var(--mute)">${lo}</text>
+  <text x="${pl}" y="${H-3}" font-size="10" fill="var(--mute)">${esc(fmt(days[0]))}</text><text x="${W-pr}" y="${H-3}" text-anchor="end" font-size="10" fill="var(--mute)">Idag</text>`;
+ for(const s of segs){ if(s.length>1) g += `<path d="${s.map((p,i)=>`${i?"L":"M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("")}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  g += s.map(p=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${p[2]?.retro?"var(--bg)":color}" stroke="${color}" stroke-width="1.6"/>`).join(""); }
+ return `<svg class="spk" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label||"Graf")}">${g}</svg>`;
+}
+
+/* Hälsokollen */
+function healthBlock(){
+ const h = S.health[T] || {}, n = HQ.filter(q=>h[q.k]).length;
+ if(n===HQ.length && !S.hEdit) return `<div class="hdone"><div><b>Hälsokollen ✓</b> <span>${HQ.map(q=>`${q.n} ${h[q.k]}`).join(" · ")}</span>${h.note?`<span class="hn">”${esc(h.note)}”</span>`:""}</div>
+  <div style="display:flex;gap:6px"><button class="btn sm ghost" data-a="hedit">Ändra</button><button class="btn sm ghost" data-a="go" data-v="halsa">Över tid</button></div></div>`;
+ return `<h2>Hälsokollen <small>Fyra snabba frågor, frivilligt. Privat. Passet anpassas direkt.</small></h2>
+ <div class="hc">${HQ.map((q,i)=>`<div class="hq"><b>${"ABCD"[i]}. ${esc(q.q)}</b><div class="dots">${[1,2,3,4,5].map(v=>`<button data-a="hset" data-v="${q.k}:${v}" aria-pressed="${h[q.k]===v}" aria-label="${esc(q.n)} ${v}">${v}</button>`).join("")}</div><div class="ends"><span>1 ${esc(q.lo)}</span><span>5 ${esc(q.hi)}</span></div>
+  ${q.k==="pain" && h.pain>=2 ? `<label class="hnote">Beskriv kort dina besvär. <small>frivilligt</small><textarea class="in" data-i="hnote" maxlength="200" placeholder="T.ex. stel i vänster ljumske">${esc(h.note||"")}</textarea></label>` : ""}</div>`).join("")}</div>
+ <p class="sample" style="margin-top:6px">${n}/4 besvarade. En fråga du hoppar över sparas som obesvarad, inte som 1.</p>${n===HQ.length?`<button class="btn sm ink" data-a="hdone">Klar</button>`:""}`;
+}
+
+/* Skador */
+function injNudge(){
+ const act = S.inj.filter(x=>x.active); if(!act.length) return "";
+ const y = add(T,-1), now = nowHM();
+ return act.map(x=>{
+  const logged = x.logs[T], missY = !x.logs[y] && y>=x.start;
+  if(logged && !missY) return `<div class="inj ok"><span><b>${esc(x.name)}</b> · smärta ${logged.v}/10 idag</span><button class="link" data-a="go" data-v="halsa">Se kurvan</button></div>`;
+  const rem = now >= x.remind ? `Påminnelsen kl ${x.remind} har gått. Ny påminnelse kl ${plusH(x.remind,2)}.` : `Påminnelse kl ${x.remind}.`;
+  return `<div class="inj"><div><b>${esc(x.name)}</b><span>${logged?`Smärta ${logged.v}/10 idag.`:`Smärtan är inte loggad idag. ${rem}`}${missY?` Igår saknas.`:""}</span></div>
+   <div class="injb">${logged?"":`<button class="btn sm ink" data-a="injLog" data-v="${x.id}|${T}">Logga 0–10</button>`}${missY?`<button class="btn sm ghost" data-a="injLog" data-v="${x.id}|${y}">Logga igår</button>`:""}</div></div>`;
+ }).join("");
+}
+function injCard(x){
+ const from = x.start > add(T,-27) ? x.start : add(T,-27), days = range(from, T), y = add(T,-1);
+ const last = Object.keys(x.logs).sort().at(-1), lv = last ? x.logs[last] : null;
+ const recent = Object.keys(x.logs).sort().reverse().slice(0,4);
+ return `<div class="box hcard"><div class="hhead"><div><b class="hname">${esc(x.name)}</b><span class="s">Sedan ${esc(fmt(x.start,{day:"numeric",month:"long"}))}${lv?` · senast ${lv.v}/10 (${last===T?"idag":esc(fmt(last))})`:""}</span></div>
+  <span class="tag">Privat</span></div>
+  ${spark(days, d=>x.logs[d]||null, 0, 10, "var(--red)", {label:`Smärta i ${x.name} över tid`})}
+  <p class="sample" style="margin:2px 0 8px">0 = ingen smärta, 10 = värsta tänkbara. Luckor är dagar utan loggning. Ihåliga punkter är loggade i efterhand.</p>
+  ${recent.length?`<div class="loglist">${recent.map(d=>`<div><span>${d===T?"Idag":esc(fmt(d,{weekday:"short",day:"numeric",month:"short"}))}</span><b>${x.logs[d].v}/10</b><span>${x.logs[d].retro?'<span class="tag">i efterhand</span> ':""}${esc(x.logs[d].note||"")}</span></div>`).join("")}</div>`:""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+   <button class="btn sm ${x.logs[T]?"ghost":"ink"}" data-a="injLog" data-v="${x.id}|${T}">${x.logs[T]?"Ändra idag":"Logga idag"}</button>
+   ${!x.logs[y] && y>=x.start ? `<button class="btn sm ghost" data-a="injLog" data-v="${x.id}|${y}">Logga igår i efterhand</button>` : ""}
+   <label class="remind">Påminnelse <input type="time" class="in" data-i="injrem.${x.id}" value="${esc(x.remind)}"></label>
+   <button class="btn sm ghost" data-a="injEnd" data-v="${x.id}">Avsluta uppföljningen</button></div></div>`;
+}
+
+/* Rehab */
+const rehabToday = r => r.days.includes(wdIdx(T));
+const rehabWeek = r => Object.keys(r.log).filter(d=>monday(d)===monday(T) && r.log[d].done).length;
+const nextRehabDay = r => { for(let i=1;i<=7;i++){ const d = add(T,i); if(r.days.includes(wdIdx(d))) return WD[wdIdx(d)]; } return null; };
+function rehabBlock(){
+ const act = S.rehab.filter(r=>r.active); if(!act.length) return "";
+ return `<section class="rehab" aria-label="Rehab idag"><div class="rtop"><span class="tag">Rehab</span><small>Separat från gympasset. Bara du ser det, om du inte väljer att dela.</small></div>
+ ${act.map(r=>{ const done = !!r.log[T]?.done, nx = nextRehabDay(r);
+  return `<div class="rrow"><button class="rinfo" data-a="sheet" data-v="rehab:${r.id}"><b>${esc(r.name)}</b><span>${rehabToday(r)?"Idag enligt schemat":`Inte schemalagt idag${nx?` · nästa ${nx}`:""}`} · ${r.ex.length} övn. · ${esc(r.by)} <u>Detaljer</u></span></button>
+  <button class="btn sm rdone" data-a="rehabDone" data-v="${r.id}" aria-pressed="${done}">${done?"✓ Genomförd idag":"Rehab genomförd idag"}</button></div>`;}).join("")}</section>`;
+}
+function rehabCard(r){
+ return `<div class="box hcard${r.active?"":" paused"}"><div class="hhead"><div><b class="hname">${esc(r.name)}</b><span class="s">${esc(r.by)} · ${r.days.length?r.days.slice().sort().map(i=>WD[i]).join(", "):"Inga fasta dagar"} · ${r.ex.length} övningar · ${rehabWeek(r)} av ${r.days.length} denna vecka</span></div>
+  ${r.assigned?`<span class="tag">Tilldelat av tränaren</span>`:""}</div>
+  ${r.assigned && !r.share ? `<p class="sample" style="margin:6px 0 0">Tränaren skapade programmet men ser inte din loggning. Du kan låta det vara så.</p>`:""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+   <div class="seg"><button data-a="rehabActive" data-v="${r.id}:1" aria-pressed="${r.active}">Aktivt</button><button data-a="rehabActive" data-v="${r.id}:0" aria-pressed="${!r.active}">Pausat</button></div>
+   <div class="seg"><button data-a="rehabShare" data-v="${r.id}:1" aria-pressed="${r.share}">Dela med tränaren</button><button data-a="rehabShare" data-v="${r.id}:0" aria-pressed="${!r.share}">Dela inte</button></div>
+   <button class="link" data-a="sheet" data-v="rehab:${r.id}">Öppna</button></div></div>`;
+}
+
+VIEWS.halsa = () => {
+ const days = range(add(T,-27), T), act = S.inj.filter(x=>x.active), old = S.inj.filter(x=>!x.active);
+ const notes = days.filter(d=>S.health[d]?.note).reverse().slice(0,5);
+ const answered = days.filter(d=>S.health[d]).length;
+ return `<h1>Hälsa</h1><p class="lead">Tre separata delar: hur du mår, skador du följer upp och rehab. Allt är privat tills du själv väljer att dela.</p>
+ <h2>Hälsokollen <small>Senaste fyra veckorna · ${answered} av 28 dagar besvarade</small></h2>
+ <div class="grid2">${HQ.map(q=>`<div class="hgraph"><b>${esc(q.n)}</b><small>1 ${esc(q.lo.toLowerCase())} · 5 ${esc(q.hi.toLowerCase())}</small>${spark(days, d=>S.health[d]?.[q.k] ?? null, 1, 5, q.k==="pain"?"var(--org)":"var(--blue)", {label:`${q.n} över tid`})}</div>`).join("")}</div>
+ <p class="sample">Luckor är dagar du inte svarat. De räknas inte som 1.</p>
+ ${notes.length?`<h3 class="sub">Besvär du beskrivit</h3><div class="loglist">${notes.map(d=>`<div><span>${d===T?"Idag":esc(fmt(d,{weekday:"short",day:"numeric",month:"short"}))}</span><b>${S.health[d].pain}/5</b><span>${esc(S.health[d].note)}</span></div>`).join("")}</div>`:""}
+ <h2>Skador <small>Följs upp separat från hälsokollen, med smärta 0–10.</small></h2>
+ <div class="grid2">${act.map(injCard).join("") || `<div class="empty">Inga skador du följer upp just nu.</div>`}</div>
+ <p><button class="btn sm" data-a="sheet" data-v="newInj">+ Följ upp en skada</button></p>
+ ${old.length?`<h3 class="sub">Avslutade</h3>${old.map(x=>{const ks=Object.keys(x.logs).sort(); return `<div class="it"><span></span><div><b>${esc(x.name)}</b><span>${esc(fmt(x.start))} – ${esc(fmt(x.ended||ks.at(-1)||x.start))} · ${ks.length} loggningar · sista ${ks.length?x.logs[ks.at(-1)].v:"–"}/10</span></div><button class="link" data-a="injReopen" data-v="${x.id}">Återuppta</button></div>`;}).join("")}`:""}
+ <h2>Rehab <small>Visas under dagens pass när du har ett aktivt program.</small></h2>
+ <div class="grid2">${S.rehab.map(rehabCard).join("") || `<div class="empty">Inga rehabprogram. Rutan på Idag syns först när du har ett aktivt program.</div>`}</div>
+ <p><button class="btn sm" data-a="rehabNew">+ Nytt rehabprogram</button></p>
+ <div class="box soft" style="margin-top:14px"><b>Du äger din data</b><p style="margin:4px 0 0;font-size:14px;color:var(--mute)">Tränaren ser ingenting av hälsokollen eller skadorna. Rehab delas per program och bara om du väljer det, även när tränaren har tilldelat programmet. Att få tilldela program och att få se loggningen är två olika saker.</p></div>`;
+};
+
+SHEETS.injLog = () => {
+ const x = S.inj.find(i=>i.id===S.sheet.id), d = S.sheet.date, retro = d < T;
+ return `<button class="x" data-a="close">Stäng</button><h3>${esc(x.name)}</h3>
+ <p style="margin:0 0 4px;font-weight:800">${retro?`Igår, ${esc(fmt(d,{weekday:"long",day:"numeric",month:"long"}))}`:"Idag"}</p>
+ ${retro?`<div class="note" style="margin-bottom:10px">Loggas i efterhand och markeras så i historiken.</div>`:""}
+ <h2 style="margin-top:14px">Hur ont gör det? <small>0 ingen smärta · 10 värsta tänkbara</small></h2>
+ <div class="pain">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-a="injV" data-v="${v}" aria-pressed="${S.sheet.v===v}">${v}</button>`).join("")}</div>
+ <div class="field" style="margin-top:14px"><label for="inote">Kommentar <small style="color:var(--mute);font-weight:500">frivilligt</small></label><textarea class="in" id="inote" data-i="injnote" maxlength="200" placeholder="T.ex. ont vid kast">${esc(S.sheet.note||"")}</textarea></div>
+ <button class="btn pri" style="width:100%" data-a="injSave" ${S.sheet.v==null?"disabled":""}>Spara</button>
+ <p class="sample">Inget fylls i automatiskt. En dag utan loggning syns som en lucka, inte som 0.</p>`;
+};
+SHEETS.newInj = () => `<button class="x" data-a="close">Avbryt</button><h3>Följ upp en skada</h3>
+ <div class="field"><label for="iname">Vad gäller det?</label><input class="in" id="iname" placeholder="T.ex. Vänster knä" maxlength="40"></div>
+ <div class="field"><label for="irem">Påminn mig varje dag kl</label><input class="in" type="time" id="irem" value="20:00"></div>
+ <p class="sample">Missar du att logga påminner appen igen två timmar senare. Glömde du igår kan du logga i efterhand.</p>
+ <button class="btn pri" style="width:100%" data-a="injAdd">Börja följa upp</button>`;
+SHEETS.rehab = () => {
+ const r = S.rehab.find(x=>x.id===S.sheet.id), lg = r.log[T] || {done:false, ex:[]};
+ return `<button class="x" data-a="close">Stäng</button>
+ <p style="margin:16px 0 0"><span class="tag">Rehab</span> ${r.assigned?'<span class="tag">Tilldelat av tränaren</span>':""}</p>
+ <h3>${esc(r.name)}</h3><p style="margin:0;color:var(--mute)">${esc(r.by)} · ${r.days.length?r.days.slice().sort().map(i=>WD[i]).join(", "):"Inga fasta dagar"} · ${r.share?"Delas med tränaren":"Delas inte"}</p>
+ <h2>Idag <small>Bocka av övningar om du vill. Det räcker att markera genomförd.</small></h2>
+ ${r.ex.map((e,i)=>`<label class="rex"><input type="checkbox" data-a="rehabEx" data-v="${r.id}:${i}" ${lg.ex?.[i]?"checked":""}><span><b>${esc(e.name)}</b><span>${esc(e.sets)} × ${esc(e.reps)}${e.instr?` · ${esc(e.instr)}`:""}</span></span></label>`).join("")}
+ <button class="btn ${lg.done?"":"pri"}" style="width:100%;margin-top:14px" data-a="rehabDone" data-v="${r.id}">${lg.done?"✓ Rehab genomförd idag · ångra":"Rehab genomförd idag"}</button>
+ <p><button class="link" data-a="rehabEdit" data-v="${r.id}">Ändra programmet</button></p>`;
+};
+SHEETS.rehabForm = () => {
+ const ed = S.sheet.ed, coach = S.role==="tranare";
+ return `<button class="x" data-a="close">Avbryt</button><h3>${S.sheet.isNew?(coach?"Tilldela rehab":"Nytt rehabprogram"):"Ändra rehab"}</h3>
+ ${coach?`<div class="field"><span class="l">Till spelare</span><div class="chips">${TEAM.map(t=>`<button class="chip" data-a="rfPlayer" data-v="${t.name}" aria-pressed="${S.sheet.player===t.name}">${t.name}</button>`).join("")}</div>
+  <p class="sample" style="margin:0">Du får tilldela programmet. Loggningen ser du bara om spelaren väljer att dela.</p></div>`:
+ `<div class="field"><span class="l">Vem har gjort programmet?</span><div class="chips">${["Jag","Tränaren","Fystränaren","Sjukgymnasten"].map(b=>`<button class="chip" data-a="rfBy" data-v="${b}" aria-pressed="${ed.by===b}">${b}</button>`).join("")}</div></div>`}
+ <div class="field"><label for="rfn">Namn</label><input class="in" id="rfn" data-i="rf.name" value="${esc(ed.name)}" placeholder="T.ex. Knärehab" maxlength="40"></div>
+ <div class="field"><span class="l">Dagar</span><div class="chips">${WD.map((w,i)=>`<button class="chip" data-a="rfDay" data-v="${i}" aria-pressed="${ed.days.includes(i)}">${w}</button>`).join("")}</div></div>
+ <h2>Övningar <small>Fritt namn, set, reps och instruktion</small></h2>
+ ${ed.ex.map((e,i)=>`<div class="rfx"><input class="in" data-i="rfx.${i}.name" value="${esc(e.name)}" placeholder="Övning" aria-label="Övning ${i+1}">
+  <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px"><input class="in" data-i="rfx.${i}.sets" value="${esc(e.sets)}" placeholder="Set" inputmode="numeric" aria-label="Set"><input class="in" data-i="rfx.${i}.reps" value="${esc(e.reps)}" placeholder="Reps eller tid" aria-label="Reps"><button class="btn sm ghost" data-a="rfRm" data-v="${i}" aria-label="Ta bort övning">✕</button></div>
+  <input class="in" data-i="rfx.${i}.instr" value="${esc(e.instr)}" placeholder="Instruktion (frivilligt)" aria-label="Instruktion"></div>`).join("")}
+ <p><button class="link" data-a="rfAdd">+ Lägg till övning</button></p>
+ ${S.sheet.err?`<div class="note">${esc(S.sheet.err)}</div>`:""}
+ <button class="btn pri" style="width:100%;margin-top:10px" data-a="rfSave">${coach?"Tilldela":"Spara"}</button>
+ ${!S.sheet.isNew?`<button class="btn ghost" style="width:100%;margin-top:8px" data-a="rfDel">Ta bort programmet</button>`:""}`;
+};
+function coachExtras(){
+ const days = range(T, add(T,13));
+ const me = S.rehab.filter(r=>r.share);
+ return `<h2>Handbollsträningar <small>Lagträningar du lägger in syns som en boll i spelarnas kalender. Spelaren kan också själv markera.</small></h2>
+ <div class="chips">${days.map(d=>{const dd=dayOf(d); return `<button class="chip" data-a="teamBall" data-v="${d}" aria-pressed="${!!S.plan.team?.[d]}" ${dd.match?"disabled":""}>${esc(WD[wdIdx(d)])} ${esc(fmt(d,{day:"numeric"}))}${dd.match?" · match":""}</button>`;}).join("")}</div>
+ <h2>Rehab <small>Du ser bara program som spelaren valt att dela.</small></h2>
+ <div class="loglist">
+  ${me.map(r=>`<div><span>${esc(S.prof.name)}</span><b>${esc(r.name)}</b><span>${rehabWeek(r)} av ${r.days.length} denna vecka${r.log[T]?.done?" · klar idag":""}</span></div>`).join("")}
+  <div><span>Alex</span><b>Axel</b><span>3 av 4 denna vecka</span></div></div>
+ <p class="sample">Övriga spelare delar ingen rehab med dig. Program som inte delas syns inte här.</p>
+ <button class="btn" data-a="rehabNew">Tilldela rehabprogram</button>`;
+}
+function seedHealth(T){
+ const h = {};
+ for(let i=27;i>=1;i--){ if([3,9,10,16,22].includes(i)) continue; const d = add(T,-i), w = i%5;
+  h[d] = {sleep:[4,3,4,5,2][w], energy:[4,3,3,4,2][w], rec:[3,3,4,4,2][w], pain:[2,1,2,1,3][w]};
+  if(h[d].pain>=3) h[d].note = "Öm i höger axel efter kastträning"; }
+ return h;
+}
+function seedInj(T){
+ const logs = {}, vals = [6,6,5,5,5,4,4,4,3,4,3,3,2,3,2,2,2];
+ vals.forEach((v,k)=>{ const i = 17-k; if([12,7,1].includes(i)) return; logs[add(T,-i)] = {v, note: i===15?"Ont vid kast":i===4?"Bättre efter rehab":"", retro: i===9}; });
+ const old = {}; [3,2,2,1,1,0].forEach((v,k)=>old[add(T,-40+k*2)] = {v, note:"", retro:false});
+ return [{id:"i1", name:"Höger axel", start:add(T,-17), remind:"20:00", active:true, logs},
+  {id:"i0", name:"Vänster fotled", start:add(T,-40), ended:add(T,-30), remind:"20:00", active:false, logs:old}];
+}
+function seedRehab(T){
+ const w = wdIdx(T), log = {};
+ [-7,-5,-3,-2].forEach(i=>log[add(T,i)] = {done:true, ex:[]});
+ return [{id:"r1", name:"Axelrehab", by:"Sjukgymnasten", days:[w,(w+2)%7,(w+4)%7], active:true, share:false, assigned:false, log,
+  ex:[{name:"Utåtrotation med band", sets:"3", reps:"15", instr:"Armbågen mot sidan, långsamt tillbaka."},{name:"Y-lyft på mage", sets:"2", reps:"10", instr:"Tummarna upp."},{name:"Skulderbladskontroll mot vägg", sets:"2", reps:"12", instr:""}]}];
+}
+
+/* ---------- FOKUSLÄGE ---------- */
+function focusView(){
+ const w = S.active, i = w.cur || 0, it = w.items[i], e = ex(it.slug);
+ if(w.finish) return `<div class="focus"><div class="ftop"><button class="x" data-a="unfinish">‹ Tillbaka</button><div class="t">Avsluta passet</div></div>
+  <div class="fbody"><div class="fname">Bra jobbat</div><p class="target">${w.items.flatMap(x=>x.log).filter(s=>s.done).length} set klara på ${Math.max(1,Math.round((Date.now()-w.started)/60000))} min.</p>
+  <h2>Hur tungt kändes passet?</h2><p style="color:var(--mute);margin-top:-6px">1 mycket lätt · 10 max</p>
+  <div class="rpe">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-a="rpe" data-v="${v}" aria-pressed="${w.rpe===v}">${v}</button>`).join("")}</div></div>
+  <div class="fbot"><button class="btn pri" data-a="finish" ${w.rpe?"":"disabled"}>Spara passet</button></div></div>`;
+ const done = it.log.filter(s=>s.done).length, curSet = it.log.findIndex(s=>!s.done);
+ return `<div class="focus" role="dialog" aria-label="Pass pågår">
+ <div class="ftop"><button class="x" data-a="minimize">‹ Lämna</button><div class="t">${esc(w.title)}<span>Passet fortsätter om du lämnar</span></div><span style="margin-left:auto" class="md t-${w.type}">${esc(w.label||"Eget")}</span></div>
+ <div class="prog">${w.items.map((x,k)=>`<button data-a="goEx" data-v="${k}" class="${k===i?"c":x.log.every(s=>s.done)?"d":""}" aria-label="Övning ${k+1}"></button>`).join("")}</div>
+ <div class="rest${S.rest?" on":""}" id="rest"><span>Vila</span><span class="tm" id="resttm"></span><button data-a="skipRest">Hoppa över</button></div>
+ <div class="fbody">
+  <div style="font-weight:800;color:var(--mute)">Övning ${i+1} av ${w.items.length}${it.ss?` · superset ${it.ss}`:""}</div>
+  <div class="fname">${esc(e.name)}</div>
+  <div class="target">${esc(dose(it))}</div>
+  <details style="margin-top:10px"><summary style="font-weight:700;cursor:pointer">Så gör du</summary><p>${esc(e.instruction)}</p><p style="font-size:14px;color:var(--mute)">Vanliga fel: ${e.mistakes.map(esc).join(", ")}.</p></details>
+  <div class="colh"><span>Set</span><span>${e.loadable?"Vikt kg":"–"}</span><span>${e.unit==="reps"?"Reps":e.unit==="sek"?"Sekunder":"Minuter"}</span><span>Klart</span></div>
+  ${it.log.map((s,k)=>`<div class="srow${k===curSet?" cur":""}"><span class="no">${k+1}</span>
+   ${e.loadable?`<span class="num"><button data-a="bump" data-v="${k}:kg:-2.5" aria-label="Minska vikt">−</button><input inputmode="decimal" data-i="log.${k}.kg" value="${esc(s.kg)}" aria-label="Vikt set ${k+1}"><button data-a="bump" data-v="${k}:kg:2.5" aria-label="Öka vikt">+</button></span>`:"<span></span>"}
+   <span class="num"><button data-a="bump" data-v="${k}:reps:-1" aria-label="Minska">−</button><input inputmode="numeric" data-i="log.${k}.reps" value="${esc(s.reps)}" aria-label="Reps set ${k+1}"><button data-a="bump" data-v="${k}:reps:1" aria-label="Öka">+</button></span>
+   <button class="chk" data-a="tick" data-v="${k}" aria-pressed="${s.done}" aria-label="Set ${k+1} klart">✓</button></div>`).join("")}
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm ghost" data-a="addSet">+ Set</button><button class="btn sm ghost" data-a="fswap">Byt övning</button></div>
+  ${w.swapOpen?alts(it.slug,S.prof.eq,3).slice(0,6).map(a=>`<button class="exrow" data-a="fdoSwap" data-v="${a.slug}"><span><b>${esc(a.name)}</b><span>${esc(NEEDS_NAME[a.needs])}</span></span><span class="lvl">Välj</span></button>`).join("")||'<p style="color:var(--mute)">Ingen annan övning med samma rörelse passar din utrustning.</p>':""}
+ </div>
+ <div class="fbot">
+  <button class="btn" data-a="goEx" data-v="${i-1}" ${i===0?"disabled":""} aria-label="Föregående övning">‹</button>
+  ${curSet>=0 ? `<button class="btn pri" data-a="tick" data-v="${curSet}">Klart set ${curSet+1} ✓</button>` : i<w.items.length-1 ? `<button class="btn pri" data-a="goEx" data-v="${i+1}">Nästa övning ›</button>` : `<button class="btn pri" data-a="toFinish">Avsluta passet</button>`}
+  ${i<w.items.length-1 ? `<button class="btn" data-a="goEx" data-v="${i+1}" aria-label="Nästa övning">›</button>` : `<button class="btn" data-a="toFinish">Klar</button>`}
+ </div></div>`;
+}
+let restTimer = null;
+function startRest(sec){ S.rest = {until: Date.now()+sec*1000}; clearInterval(restTimer); restTimer = setInterval(tickRest, 250); tickRest(); }
+function tickRest(){
+ const el = $("resttm"); if(!S.rest){ clearInterval(restTimer); return; }
+ const left = Math.ceil((S.rest.until-Date.now())/1000);
+ if(left<=0){ S.rest=null; clearInterval(restTimer); const r=$("rest"); r&&r.classList.remove("on"); return; }
+ if(el){ el.textContent = `${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`; $("rest").classList.add("on"); }
+}
+
+/* ---------- HANDLINGAR ---------- */
+const openPass = (from, id, isNew) => {
+ const src = isNew ? {id:"", name:"", category: S.role==="tranare"?"styrka":"eget", note:"", items:[], share:{mode:"all",members:[]}} : (from==="mine"?S.mine:S.coach).find(p=>p.id===id);
+ S.sheet = {k:"pass", from, id, isNew, ed: JSON.parse(JSON.stringify({share:{mode:"none",members:[]}, ...src})), open:null, swap:null, dirty:false};
+};
+const dirty = () => { S.sheet.dirty = true; S.sheet.err = null; };
+const A = {
+ go(v){ S.view=v; S.sheet=null; render(); scrollTo(0,0); },
+ role(v){ S.role=v; S.view = v==="tranare"?"laget":"idag"; S.sheet=null; save(); render(); },
+ resume(){ if(!S.active) return; S.active.open=true; save(); render(); },
+ minimize(){ S.active.open=false; save(); render(); toast("Passet fortsätter. Tryck på Pass pågår för att komma tillbaka."); },
+ day(v){ S.sheet={k:"day", date:v}; renderLayer(); },
+ sheet(v){
+  if(v==="back"){ S.sheet = S.sheet.prev; renderLayer(); return; }
+  if(v==="pick"){ S.sheet = {k:"pick", prev:S.sheet}; renderLayer(); return; }
+  if(v.startsWith("pass:")){ const [,from,id]=v.split(":"); openPass(from,id,false); }
+  else if(v.startsWith("ex:")) S.sheet={k:"ex", slug:v.slice(3)};
+  else if(v.startsWith("rehab:")) S.sheet={k:"rehab", id:v.slice(6)};
+  else S.sheet={k:v};
+  renderLayer();
+ },
+ close(){ S.sheet=null; renderLayer(); },
+ closeov(v,el,e){ if(e.target===el){ S.sheet=null; renderLayer(); } },
+ peek(){ S.sheet={k:"peek"}; renderLayer(); },
+ hset(v){ const [k,n]=v.split(":"), h = {...(S.health[T]||{}), [k]:+n}; if(k==="pain" && +n<2) delete h.note; S.health[T]=h;
+  const full = HQ.every(q=>h[q.k]); if(k==="pain" && +n>=2) S.hEdit=true; else if(full) S.hEdit=false; save(); render(); if(full && !S.hEdit) toast("Hälsokollen är sparad för idag."); },
+ hedit(){ S.hEdit=true; render(); },
+ hdone(){ S.hEdit=false; render(); toast("Hälsokollen är sparad för idag."); },
+ injLog(v){ const [id,d]=v.split("|"), x=S.inj.find(i=>i.id===id), l=x.logs[d]; S.sheet={k:"injLog", id, date:d, v:l?l.v:null, note:l?l.note:""}; renderLayer(); },
+ injV(v){ S.sheet.v=+v; renderLayer(); },
+ injSave(){ const sh=S.sheet, x=S.inj.find(i=>i.id===sh.id); x.logs[sh.date]={v:sh.v, note:(sh.note||"").trim(), retro: sh.date<T}; S.sheet=null; save(); render(); toast(sh.date<T?"Sparat för igår, markerat som i efterhand.":"Smärtan är loggad."); },
+ injAdd(){ const n=$("iname").value.trim(); if(!n){ $("iname").focus(); return; } S.inj.unshift({id:"i"+Date.now(), name:n, start:T, remind:$("irem").value||"20:00", active:true, logs:{}}); S.sheet=null; save(); render(); toast("Uppföljningen är startad."); },
+ injEnd(v){ const x=S.inj.find(i=>i.id===v); x.active=false; x.ended=T; save(); render(); toast("Uppföljningen är avslutad och arkiverad."); },
+ injReopen(v){ const x=S.inj.find(i=>i.id===v); x.active=true; delete x.ended; save(); render(); },
+ rehabDone(v){ const r=S.rehab.find(x=>x.id===v), l=r.log[T]||{done:false,ex:[]}; l.done=!l.done; r.log[T]=l; save(); render(); if(l.done) toast("Rehab genomförd idag."); },
+ rehabEx(v){ const [id,i]=v.split(":"), r=S.rehab.find(x=>x.id===id), l=r.log[T]||{done:false,ex:[]}; l.ex=l.ex||[]; l.ex[+i]=!l.ex[+i]; if(r.ex.every((_,k)=>l.ex[k])) l.done=true; r.log[T]=l; save(); render(); },
+ rehabActive(v){ const [id,a]=v.split(":"); S.rehab.find(x=>x.id===id).active = a==="1"; save(); render(); },
+ rehabShare(v){ const [id,a]=v.split(":"); S.rehab.find(x=>x.id===id).share = a==="1"; save(); render(); toast(a==="1"?"Tränaren ser nu det här programmets loggning.":"Programmet delas inte med tränaren."); },
+ rehabNew(){ S.sheet={k:"rehabForm", isNew:true, player:S.role==="tranare"?S.prof.name:null, ed:{id:"", name:"", by:S.role==="tranare"?"Tränaren":"Jag", days:[], ex:[{name:"",sets:"",reps:"",instr:""}], active:true, share:false, assigned:S.role==="tranare", log:{}}}; renderLayer(); },
+ rehabEdit(v){ S.sheet={k:"rehabForm", isNew:false, ed:JSON.parse(JSON.stringify(S.rehab.find(x=>x.id===v)))}; renderLayer(); },
+ rfBy(v){ S.sheet.ed.by=v; renderLayer(); },
+ rfPlayer(v){ S.sheet.player=v; renderLayer(); },
+ rfDay(v){ const d=S.sheet.ed.days, i=d.indexOf(+v); i<0?d.push(+v):d.splice(i,1); renderLayer(); },
+ rfAdd(){ S.sheet.ed.ex.push({name:"",sets:"",reps:"",instr:""}); renderLayer(); },
+ rfRm(v){ S.sheet.ed.ex.splice(+v,1); renderLayer(); },
+ rfSave(){
+  const sh=S.sheet, ed=sh.ed; ed.ex = ed.ex.filter(e=>e.name.trim());
+  if(!ed.name.trim()){ sh.err="Ge programmet ett namn."; if(!ed.ex.length) ed.ex.push({name:"",sets:"",reps:"",instr:""}); renderLayer(); return; }
+  if(!ed.ex.length){ sh.err="Lägg till minst en övning."; ed.ex.push({name:"",sets:"",reps:"",instr:""}); renderLayer(); return; }
+  if(S.role==="tranare"){ if(!sh.player){ sh.err="Välj en spelare."; renderLayer(); return; }
+   if(sh.player===S.prof.name){ ed.id="r"+Date.now(); ed.assigned=true; ed.by="Tränaren"; ed.share=false; S.rehab.push(ed); }
+   S.sheet=null; save(); render(); toast(`Tilldelat ${sh.player}. Spelaren väljer själv om du får se loggningen.`); return; }
+  if(sh.isNew){ ed.id="r"+Date.now(); S.rehab.push(ed); } else S.rehab=S.rehab.map(r=>r.id===ed.id?ed:r);
+  S.sheet=null; save(); render(); toast("Rehabprogrammet är sparat.");
+ },
+ rfDel(){ S.rehab=S.rehab.filter(r=>r.id!==S.sheet.ed.id); S.sheet=null; save(); render(); toast("Programmet är borttaget."); },
+ teamBall(v){ S.plan.team=S.plan.team||{}; if(S.plan.team[v]) delete S.plan.team[v]; else S.plan.team[v]=true; save(); render(); },
+ dice(v){
+  const i=+v, it=S.sheet.ed.items[i], o=swapOpts(it.slug, S.role==="tranare"?"gym":S.prof.eq), pool=o.same.length?o.same:o.cat;
+  if(!pool.length){ toast("Ingen annan övning i samma kategori passar."); return; }
+  const pick=pool[Math.floor(Math.random()*pool.length)]; it.slug=pick.slug; S.sheet.swap=null; S.sheet.flash=i; dirty(); renderLayer(); toast(`Bytt till ${pick.name}.`);
+ },
+ startDay(v){
+  if(S.active){ A.resume(); return; }
+  const d = dayOf(v), s = genSession(d, S.prof, v===T?(S.health[T]||null):null);
+  S.active = {...toWorkout(TYPES[d.type].name, d.type, d.label, s.items), open:true, cur:0, date:v};
+  S.sheet=null; save(); render();
+ },
+ startPass(){
+  const ed = S.sheet.ed; if(!ed.items.length){ S.sheet.err="Lägg till minst en övning."; renderLayer(); return; }
+  const c = cat(ed.category);
+  S.active = {...toWorkout(ed.name||"Eget pass", c.type, c.md||"Eget", ed.items), open:true, cur:0, date:T};
+  S.sheet=null; save(); render();
+ },
+ goEx(v){ const n=+v; if(n<0||n>=S.active.items.length) return; S.active.cur=n; S.active.swapOpen=false; save(); renderLayer(); },
+ tick(v){
+  const it = S.active.items[S.active.cur||0], s = it.log[+v]; s.done = !s.done; save();
+  if(s.done && it.rir!=null) startRest(ex(it.slug).loadable && ["heavy","compensation"].includes(S.active.type)?120:60);
+  else if(s.done && ["power","explosive","priming"].includes(S.active.type) && ex(it.slug).category==="explosivt") startRest(60);
+  renderLayer(); render();
+ },
+ skipRest(){ S.rest=null; renderLayer(); },
+ bump(v){ const [k,f,dl]=v.split(":"); const s=S.active.items[S.active.cur||0].log[+k]; s[f]=Math.max(0,(parseFloat(s[f])||0)+(+dl)); save(); renderLayer(); },
+ addSet(){ const it=S.active.items[S.active.cur||0], l=it.log.at(-1)||{kg:"",reps:5}; it.log.push({kg:l.kg,reps:l.reps,done:false}); save(); renderLayer(); },
+ fswap(){ S.active.swapOpen=!S.active.swapOpen; renderLayer(); },
+ fdoSwap(v){ const it=S.active.items[S.active.cur||0]; it.slug=v; it.log.forEach(s=>{ if(!ex(v).loadable) s.kg=""; }); S.active.swapOpen=false; save(); renderLayer(); },
+ toFinish(){ S.active.finish=true; renderLayer(); },
+ unfinish(){ S.active.finish=false; renderLayer(); },
+ rpe(v){ S.active.rpe=+v; renderLayer(); },
+ finish(){
+  const w = S.active;
+  S.hist.push({id:w.id, date:w.date||T, type:w.type, label:w.label, title:w.title, rpe:w.rpe, min:Math.max(1,Math.round((Date.now()-w.started)/60000)), items:w.items.map(i=>({slug:i.slug, sets:i.log.map(s=>({kg:parseFloat(s.kg)||0, reps:+s.reps||0, done:s.done}))}))});
+  S.active=null; S.rest=null; save(); render(); toast("Passet är sparat. Det syns i Utveckling.");
+ },
+ passTab(v){ S.passTab=v; render(); },
+ newPass(){ openPass(S.role==="tranare"?"coach":"mine", null, true); renderLayer(); },
+ edCat(v){ S.sheet.ed.category=v; dirty(); renderLayer(); },
+ share(v){ S.sheet.ed.share.mode=v; dirty(); renderLayer(); },
+ member(v){ const m=S.sheet.ed.share.members; const i=m.indexOf(v); i<0?m.push(v):m.splice(i,1); dirty(); renderLayer(); },
+ openIt(v){ S.sheet.open = S.sheet.open===+v?null:+v; S.sheet.swap=null; S.sheet.flash=null; renderLayer(); },
+ itSets(v){ const [i,d]=v.split(":").map(Number); const it=S.sheet.ed.items[i]; it.sets=Math.min(10,Math.max(1,it.sets+d)); dirty(); renderLayer(); },
+ swap(v){ S.sheet.swap = S.sheet.swap===+v?null:+v; S.sheet.open=null; S.sheet.flash=null; renderLayer(); },
+ doSwap(v){ const [i,s]=v.split(":"); S.sheet.ed.items[+i].slug=s; S.sheet.swap=null; S.sheet.flash=+i; dirty(); renderLayer(); },
+ move(v){ const [i,d]=v.split(":").map(Number), a=S.sheet.ed.items, j=i+d; if(j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; S.sheet.open=j; dirty(); renderLayer(); },
+ rmIt(v){ S.sheet.ed.items.splice(+v,1); S.sheet.open=null; dirty(); renderLayer(); },
+ pickEx(v){ const prev=S.sheet.prev; prev.ed.items.push(defaultItem(v, prev.ed.category)); prev.dirty=true; prev.open=prev.ed.items.length-1; S.sheet=prev; S.bankQ=""; renderLayer(); toast(`${ex(v).name} är tillagd.`); },
+ savePass(){
+  const sh=S.sheet, ed=sh.ed;
+  if(!ed.name.trim()){ sh.err="Ge passet ett namn."; renderLayer(); return; }
+  if(!ed.items.length){ sh.err="Lägg till minst en övning."; renderLayer(); return; }
+  const list = sh.from==="mine" ? "mine" : "coach";
+  if(sh.isNew){ ed.id = (list==="mine"?"p":"c")+Date.now(); S[list] = [ed, ...S[list]]; }
+  else S[list] = S[list].map(p=>p.id===ed.id?ed:p);
+  S.sheet=null; save(); render(); toast(list==="coach" ? (ed.share.mode==="none"?"Sparat. Passet är inte delat.":"Sparat och delat. Prova att gå till Mina pass som spelare.") : "Sparat.");
+ },
+ copyPass(){ const ed=S.sheet.ed; S.mine=[{id:"p"+Date.now(), name:ed.name, category:ed.category, note:ed.note, items:ed.items}, ...S.mine]; S.passTab="mina"; S.sheet=null; save(); render(); toast("Sparat som ditt eget pass."); },
+ delPass(){ const sh=S.sheet, list=sh.from==="mine"?"mine":"coach"; S[list]=S[list].filter(p=>p.id!==sh.ed.id); S.sheet=null; save(); render(); toast("Passet är borttaget."); },
+ bankCat(v){ S.bankCat=v; S.bankQ=""; S.sheet&&S.sheet.k==="pick" ? renderLayer() : render(); },
+ gym(v){ const d=S.sheet.date; delete S.plan.gymOn[d]; delete S.plan.gymOff[d]; (v==="1"?S.plan.gymOn:S.plan.gymOff)[d]=true; save(); render(); },
+ field(v){ const d=S.sheet.date; if(v) S.plan.field[d]=v; else if(S.plan.team?.[d]) S.plan.field[d]="none"; else delete S.plan.field[d]; save(); render(); },
+ little(v){ const m=S.plan.matches.find(x=>x.id===v); m.little=!m.little; save(); render(); },
+ delMatch(v){ S.plan.matches=S.plan.matches.filter(x=>x.id!==v); S.sheet=null; save(); render(); toast("Matchen är borttagen. Etiketterna är omräknade."); },
+ addMatch(){ const d=$("md").value, o=$("mo").value.trim()||"Match"; if(!d) return; S.plan.matches.push({id:"m"+Date.now(), date:d, opponent:o, little:false}); S.sheet=null; save(); render(); toast("Matchen är inlagd. MD-etiketterna är omräknade."); },
+ prof(v){ const [k,x]=v.split(":"); S.prof[k]=x; save(); render(); },
+ focus(v){ const f=S.prof.focus, i=f.indexOf(v); if(i>=0) f.splice(i,1); else if(f.length<3) f.push(v); else { toast("Högst tre fokus."); return; } save(); render(); },
+ shares(v){ S.prof.shares = v==="1"; save(); render(); },
+ reset(){ try{ ["role","plan","prof","well","health","inj","rehab","hist","mine","coach","active"].forEach(k=>localStorage.removeItem("gpA:"+k)); }catch{} location.reload(); }
+};
+document.addEventListener("click", e => {
+ const b = e.target.closest("[data-a]"); if(!b) return;
+ if(b.tagName==="INPUT" && b.type==="checkbox"){ A[b.dataset.a](b.dataset.v,b,e); return; }
+ const f = A[b.dataset.a]; if(f){ if(b.dataset.a!=="closeov") e.preventDefault(); f(b.dataset.v, b, e); }
+});
+document.addEventListener("input", e => {
+ const k = e.target.dataset.i; if(!k) return; const v = e.target.value;
+ if(k==="bankQ"){ S.bankQ=v; const l=$("banklist"); if(l) l.innerHTML = (S.sheet&&S.sheet.k==="pick") ? bankList(true) : `<p style="margin:0 0 6px;color:var(--mute)">${v?"Sökresultat":esc(BANK.find(x=>x.key===S.bankCat).dose)}</p>`+bankList(false); return; }
+ if(k==="prof.name"){ S.prof.name=v; save(); return; }
+ if(k==="hnote"){ S.health[T]={...(S.health[T]||{}), note:v}; save(); return; }
+ if(k==="injnote"){ S.sheet.note=v; return; }
+ if(k.startsWith("injrem.")){ const x=S.inj.find(i=>i.id===k.slice(7)); if(x && v){ x.remind=v; save(); } return; }
+ if(k.startsWith("rf.")){ S.sheet.ed[k.slice(3)]=v; return; }
+ if(k.startsWith("rfx.")){ const [,i,f]=k.split("."); S.sheet.ed.ex[+i][f]=v; return; }
+ if(k.startsWith("ed.")){ S.sheet.ed[k.slice(3)]=v; S.sheet.dirty=true; return; }
+ if(k.startsWith("it.")){ const [,i,f]=k.split("."); S.sheet.ed.items[+i][f] = f==="rir" ? (v===""?null:Math.max(0,Math.min(9,parseInt(v)||0))) : v; S.sheet.dirty=true; return; }
+ if(k.startsWith("log.")){ const [,i,f]=k.split("."); S.active.items[S.active.cur||0].log[+i][f]=v; save(); return; }
+});
+document.addEventListener("keydown", e => { if(e.key==="Escape"){ if(S.active?.open) A.minimize(); else if(S.sheet){ S.sheet=null; renderLayer(); } } });
+render();
+}
+</script>
+</body>
+</html>

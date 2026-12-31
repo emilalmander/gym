@@ -59,7 +59,7 @@ export function openWeekday(access: GymAccess, weekday: number, from: string): G
   };
 }
 
-export type CycleInput = { matches: MatchInput[]; field?: FieldInput[]; options?: Omit<PlanOptions, "blocked" | "trainingDays"> };
+export type CycleInput = { matches: MatchInput[]; field?: FieldInput[]; options?: Omit<PlanOptions, "blocked" | "trainingDays" | "extras"> };
 
 /** Matchcykeln när gymtillgängligheten styr vilka dagar som kan få pass. */
 export function planWithAccess(from: string, count: number, input: CycleInput, access: GymAccess): MdDay[] {
@@ -67,7 +67,7 @@ export function planWithAccess(from: string, count: number, input: CycleInput, a
   const dates = input.matches.map((m) => m.date.slice(0, 10)).sort();
   const lo = [addDays(from, -14), ...dates.filter((d) => d <= from).slice(-1)].sort()[0];
   const hi = [addDays(from, count + 21), ...dates.filter((d) => d >= addDays(from, count - 1)).slice(0, 1)].sort().at(-1)!;
-  return planDays(from, count, input.matches, input.field, { ...input.options, trainingDays: "available", blocked: closedDates(access, lo, hi) });
+  return planDays(from, count, input.matches, input.field, { ...input.options, trainingDays: "available", extras: "roles", blocked: closedDates(access, lo, hi) });
 }
 
 export type CycleProposal = {
@@ -93,6 +93,8 @@ export function proposeForAccess(today: string, input: CycleInput, current: GymA
   const before: Record<string, MdDay> = {};
   let first = -1;
   b.forEach((d, i) => {
+    // En vilodag som blir en dag utan gym är ingen ändring att fråga om.
+    if (!d.session && !a[i].session) return;
     if (d.type === a[i].type && d.label === a[i].label && (d.compressed === a[i].compressed || !VOLUME_TYPES.includes(d.type))) return;
     before[d.date] = a[i];
     if (first < 0) first = i;

@@ -16,9 +16,9 @@ const TYPE: Record<string, string> = { MD: "match", Vila: "recovery", "MD+1": "h
 
 describe("låst matchcykel", () => {
   for (const [gap, labels] of Object.entries(LOCKED)) {
-    for (const trainingDays of ["planned", "available"] as const) {
-      it(`${gap} dagar mellan matcherna (${trainingDays})`, () => {
-        const days = planDays(START, Number(gap) + 1, [{ date: START }, { date: addDays(START, Number(gap)) }], [], { trainingDays });
+    for (const options of [{}, { trainingDays: "available" }, { trainingDays: "available", extras: "roles" }] as const) {
+      it(`${gap} dagar mellan matcherna ${JSON.stringify(options)}`, () => {
+        const days = planDays(START, Number(gap) + 1, [{ date: START }, { date: addDays(START, Number(gap)) }], [], options);
         expect(days.map((d) => d.label).join(" ")).toBe(labels);
         expect(days.map((d) => d.type)).toEqual(labels.split(" ").map((l) => TYPE[l]));
       });

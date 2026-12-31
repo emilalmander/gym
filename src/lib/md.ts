@@ -44,6 +44,7 @@
 //   no      Nej – dagen efter är en vanlig passdag om det är en träningsdag.
 //   never   Nej, aldrig vila – dagen efter match är alltid MD+1.
 // =====================================================================
+import { rankGap } from "@/lib/cycle-planner";
 import { addDays, daysBetween, weekStartISO } from "@/lib/dates";
 
 export type DayType =
@@ -81,6 +82,12 @@ export type PlanOptions = {
    *   available  Alla dagar utom `blocked`. Planträningar räknas bara som belastning.
    */
   trainingDays?: "planned" | "available";
+  /**
+   * Dagarna mellan MD+2 och MD-2.
+   *   fill   Alla passdagar får ett pass (standard).
+   *   roles  MD+3, MD-4, MD-3 och vilodagar enligt src/lib/cycle-planner.ts.
+   */
+  extras?: "fill" | "roles";
   restAfterMatch?: RestAfterMatch;
   /** Dagar spelaren inte kan träna. */
   blocked?: string[];
@@ -155,8 +162,32 @@ function alternate(days: string[]): DayType[] {
   });
 }
 
+/**
+ * Dagarna mellan MD+2 och MD-2 med bestämda roller: MD+3 först, sedan MD-4,
+ * MD-3 och vila. Vid mycket långa uppehåll (över 14 dagar) blir det i stället
+ * utvecklingspass måndag, tisdag, torsdag och fredag, med vila dagen före MD-2.
+ */
+function planMiddle(middle: string[], gap: number, tailStart: string, field: Map<string, FieldIntensity>): Map<string, Plan> {
+  const rest: Plan = { label: "Vila", type: "recovery" };
+  const out = new Map<string, Plan>(middle.map((d) => [d, rest]));
+  if (middle.length === 0) return out;
+  if (gap > LABEL_GAP) {
+    const days = middle.filter((d) => [0, 1, 3, 4].includes(daysBetween(weekStartISO(d), d)) && daysBetween(d, tailStart) > 1);
+    alternate(days).forEach((type, i) => out.set(days[i], { label: "UTV", type }));
+    return out;
+  }
+  out.set(middle[0], { label: "MD+3", type: "extra" });
+  const open = new Set(middle);
+  const window = range(addDays(middle[0], 1), addDays(tailStart, -1)).map((date) => ({ date, gym: open.has(date), field: field.get(date) }));
+  const best = rankGap(window)[0];
+  best?.roles.forEach((role, i) => {
+    if (role !== "rest") out.set(window[i].date, { label: role, type: role === "MD-4" ? "heavy" : "power" });
+  });
+  return out;
+}
+
 /** Passdagarna i ett segment. `prev`/`next` är null när det saknas match på den sidan. */
-function planSegment(candidates: string[], prev: string | null, next: string | null): Map<string, Plan> {
+function planSegment(candidates: string[], prev: string | null, next: string | null, roles?: Map<string, FieldIntensity>): Map<string, Plan> {
   const out = new Map<string, Plan>();
   const n = candidates.length;
   if (!prev && !next) {
@@ -178,6 +209,11 @@ function planSegment(candidates: string[], prev: string | null, next: string | n
 
   head.forEach((p, i) => out.set(rest[i], { ...p, compressed }));
   tail.forEach((p, i) => out.set(candidates[n - tail.length + i], { ...p, compressed }));
+
+  if (roles && prev && next && middle.length > 0) {
+    for (const [d, p] of planMiddle(middle, gap, candidates[n - tail.length], roles)) out.set(d, p);
+    return out;
+  }
 
   const label = (i: number) => (!prev || gap > LABEL_GAP ? "UTV" : `MD+${head.length + i + 1}`);
   if (gap >= LONG_GAP) {
@@ -263,7 +299,7 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
       training.length > 0 ? training : prev && next ? days : days.filter((d) => [0, 1, 3, 4].includes(daysBetween(weekStartISO(d), d)));
     if (prev && !restDay && forceDayAfter && !blocked.has(segStart) && !candidates.includes(segStart)) candidates = [segStart, ...candidates];
 
-    for (const [d, p] of planSegment(candidates, prev, next)) plans.set(d, p);
+    for (const [d, p] of planSegment(candidates, prev, next, options.extras === "roles" ? fieldByDate : undefined)) plans.set(d, p);
     // Dagen efter matchen utan pass är fortfarande en återhämtningsdag.
     if (prev && !restDay && !plans.has(segStart) && !blocked.has(segStart)) plans.set(segStart, afterMatch());
   }

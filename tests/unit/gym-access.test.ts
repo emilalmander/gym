@@ -63,6 +63,12 @@ describe("förslag", () => {
     expect(proposeForAccess(TODAY, input, open, setDate(open, "2027-01-03", false))).toBeNull(); // redan varit
   });
 
+  it("frågar inte när en planerad vilodag blir en dag utan gym", () => {
+    const long = { matches: [{ date: "2027-01-02" }, { date: "2027-01-12" }] };
+    const rest = planWithAccess(TODAY, 9, long, open).find((d) => d.label === "Vila")!;
+    expect(proposeForAccess(TODAY, long, open, setDate(open, rest.date, false))).toBeNull();
+  });
+
   it("visar hela perioden till nästa match och vad som ändras", () => {
     const p = proposeForAccess(TODAY, input, open, setDate(open, "2027-01-08", false))!;
     expect(p.days[0].date).toBe(TODAY);

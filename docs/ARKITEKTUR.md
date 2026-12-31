@@ -84,6 +84,13 @@ enstaka dagar, som går före. `planWithAccess()` kör `planDays()` med `trainin
 planträningar bara räknas som belastning. `proposeForAccess()` ger ett förslag fram till nästa match, eller
 `null` när cykeln inte påverkas. Används än så länge bara i Tavlan; appens sidor kör `trainingDays: "planned"`.
 
+### Extrapass och vilodagar (`src/lib/cycle-planner.ts`)
+
+Med `extras: "roles"` fylls inte dagarna mellan MD+2 och MD-2. MD+3 (core och rörlighet) läggs först.
+`rankGap()` tar sedan fram alla tillåtna sätt att lägga MD-4, MD-3 och vila fram till MD-2 och
+poängsätter dem, bäst först. Poängen är startvärden i `SCORE`. Över 14 dagar mellan matcherna blir
+mittendelen utvecklingspass högst fyra dagar i veckan. `planWithAccess()` använder alltid det här läget.
+
 Tavlan (den vita demon) ligger i `demo/tavlan/` och byggs med `npm run demo:tavlan` till `demo/dist/tavlan.html`.
 
 ## Loggning utan nät

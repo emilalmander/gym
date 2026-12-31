@@ -152,7 +152,8 @@ td.n{text-align:right;font-weight:800}
 .x{border:2px solid var(--line);background:var(--bg);border-radius:6px;height:40px;padding:0 14px;font-weight:800}
 .it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hair)}
 .it .n{font-weight:900;color:var(--blue2)}
-.it span{display:block;font-size:13px;color:var(--mute)}
+.it.hist{grid-template-columns:64px minmax(0,1fr) auto}
+.it span:not(.md){display:block;font-size:13px;color:var(--mute)}
 .edit{display:grid;gap:10px;padding:10px 0 14px 38px;border-bottom:1px solid var(--hair)}
 .step{display:inline-flex;align-items:center;border:2px solid var(--hair);border-radius:6px}
 .step button{width:38px;height:38px;border:0;background:none;font-weight:900;font-size:18px}
@@ -322,7 +323,7 @@ const TYPES = {
  compensation:{name:"Extra tung styrka", short:"Extra", min:"30–45 min", session:true},
  heavy:{name:"Tung styrka", short:"Tung", min:"30–45 min", session:true},
  power:{name:"Kraft och assistans", short:"Kraft", min:"20–25 min", session:true},
- extra:{name:"Extrapass", short:"Extra", min:"15–20 min", session:true},
+ extra:{name:"Core och rörlighet", short:"Core", min:"15–20 min", session:true},
  explosive:{name:"Explosivt helkropp", short:"Explosivt", min:"ca 15 min", session:true},
  priming:{name:"Priming", short:"Priming", min:"ca 10 min", session:true},
  rest:{name:"Inget gympass", short:"–", min:null, session:false}
@@ -333,7 +334,7 @@ function describe(t){return ({
  compensation:"Du spelade lite i matchen, så du kan köra ett extra tungt pass idag.",
  heavy:"Tung helkroppsstyrka. Få men tunga set med hög kvalitet.",
  power:"Explosiva lyft och kompletterande styrka. Fart och kvalitet i varje rep.",
- extra:"Kort extrapass: skadeförebyggande och dina egna svagheter.",
+ extra:"Kort extrapass för bål och rörlighet. Du ska känna dig piggare efteråt än före.",
  explosive:"Laddade hopp, medicinboll och explosiva helkroppsrörelser. Ingen trötthet.",
  priming:"Två–tre explosiva övningar med mycket låg volym. Väck nervsystemet inför matchen.",
  rest:"Inget gympass planerat."})[t];}
@@ -395,7 +396,7 @@ const TPL = {
  heavy:{min:40,tip:"Testa gärna ett submaximalt toppset (t.ex. 3 reps med 2 kvar) i första övningen. Det syns i Utveckling.",slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["knaboj"],s:4,r:"3–5",rir:2,pref:["knaboj-skivstang"]},{p:["hoft"],s:3,r:"4–6",rir:2,pref:["marklyft-trapbar"]},{p:["press"],s:3,r:"5–6",rir:2,ss:"A",pref:["banpress"]},{p:["drag"],s:3,r:"5–6",rir:2,ss:"A",pref:["chins"]}]},
  compensation:{min:40,slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["knaboj"],s:4,r:"4–6",rir:2,pref:["knaboj-skivstang"]},{p:["enben"],s:3,r:"6",rir:2},{p:["press"],s:3,r:"6",rir:2,ss:"A"},{p:["drag"],s:3,r:"6",rir:2,ss:"A"},{p:["kondition"],s:6,r:"15 s",rir:null,pref:["cykelintervaller"]}]},
  power:{min:22,slots:[{p:["snabblyft"],s:3,r:"3",rir:4,pref:["frivandning-hang","speed-clean","kettlebell-swing"]},{p:["hopp"],s:3,r:"3",rir:null,pref:["boxhopp","enbenshopp-framat"]},{p:["enben"],s:2,r:"6–8",rir:3,ss:"A",pref:["bulgarisk-utfallsboj"]},{p:["drag"],s:2,r:"8",rir:3,ss:"A",pref:["hantelrodd"]},{p:["baksida"],s:2,r:"5",rir:null,pref:["nordic-hamstring"]}]},
- extra:{min:15,slots:[{p:["bal"],s:2,r:"30 s",rir:null,pref:["pallof-press"]},{p:["axel"],s:2,r:"12",rir:null,pref:["utatrotation-90"]},{p:["fotled"],s:2,r:"30 s",rir:null,pref:["enbensbalans"]}]},
+ extra:{min:15,slots:[{p:["bal"],s:2,r:"8",rir:null,pref:["pallof-press","dead-bug"]},{p:["bal"],s:2,r:"30 s",rir:null,pref:["sidoplanka"]},{p:["rorlighet"],s:2,r:"5",rir:null,pref:["varldens-basta-stretch"]},{p:["rorlighet"],s:2,r:"5",rir:null,pref:["brostrygg-rotation"]}]},
  explosive:{min:15,tip:"Gör gärna passet i anslutning till sista taktiska planträningen före matchen.",slots:[{p:["hopp","snabblyft"],s:3,r:"3",rir:null,pref:["trapbar-hopp","hopp-knaboj-latt","boxhopp"]},{p:["kast"],s:3,r:"4",rir:null,pref:["mb-rotationskast","mb-overhuvud"]},{p:["snabblyft","hopp"],s:2,r:"4",rir:null,pref:["kettlebell-swing","sidohopp-skater"]}]},
  priming:{min:10,tip:"Full fart och full vila. Inga trötta set.",slots:[{p:["snabblyft"],s:3,r:"2",rir:null,pref:["speed-clean","kettlebell-swing"]},{p:["hopp"],s:3,r:"2",rir:null,pref:["boxhopp","upphopp-landning"]},{p:["hopp"],s:2,r:"3",rir:null,pref:["bandassisterade-hopp","sidohopp-skater"]}]},
  rest:{slots:[]}
@@ -565,7 +566,7 @@ VIEWS.idag = () => {
  <div class="cycle compact">${cyc.map(dayRow).join("")}</div>
  <p style="margin-top:12px"><button class="link" data-a="go" data-v="plan">Hela kalendern och fler matcher</button></p>`;
 };
-const SHORT = {match:"Uppvärmningen är träning.", recovery:"Rörlighet, rehab eller lugn cykel.", compensation:"Extra tungt när du spelat lite.", heavy:"Få men tunga set, helkropp.", power:"Snabba lyft och hopp.", extra:"Kort pass, skadeförebyggande.", explosive:"Hopp och kast, ingen trötthet.", priming:"Låg volym, väck kroppen.", rest:"Ingen gymträning."};
+const SHORT = {match:"Uppvärmningen är träning.", recovery:"Rörlighet, rehab eller lugn cykel.", compensation:"Extra tungt när du spelat lite.", heavy:"Få men tunga set, helkropp.", power:"Snabba lyft och hopp.", extra:"Kort pass för bål och rörlighet.", explosive:"Hopp och kast, ingen trötthet.", priming:"Låg volym, väck kroppen.", rest:"Ingen gymträning."};
 function dayRow(d){
  const lg = loggedOn(d.date), past = d.date < T;
  const marks = [d.match ? `<span class="opp">mot ${esc(d.match.opponent)}</span>` : "",
@@ -589,7 +590,7 @@ VIEWS.plan = () => {
   if(m!==wk){ wk = m; h += `<div class="weekhead">${m===monday(T)?"Den här veckan":m===add(monday(T),7)?"Nästa vecka":m<monday(T)?"Förra veckan":"Vecka från "+esc(fmt(m))}</div>`; }
   h += dayRow(d);
  }
- return `<h1>Matchcykeln</h1><p class="lead">Lägg in matcher och planträningar. Appen sätter MD-etiketter på dagar då du har gym: MD+1 tung styrka, MD+2 power, MD-2 explosivt, MD-1 priming och vila dagen efter match.</p>
+ return `<h1>Matchcykeln</h1><p class="lead">Lägg in matcher och planträningar. Appen sätter MD-etiketter på dagar då du har gym: MD+1 tung styrka, MD+2 power, MD-2 explosivt, MD-1 priming och vila dagen efter match. När det är längre till nästa match tillkommer MD+3 core och rörlighet, MD-4 tung styrka, MD-3 power och fler vilodagar.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ink" data-a="sheet" data-v="match">+ Match</button><button class="btn" data-a="day" data-v="${T}">+ Planträning</button><button class="btn" data-a="gymSheet">Dagar utan gym</button></div>
  <div style="margin-top:14px">${h}</div>`;
 };
@@ -638,9 +639,9 @@ VIEWS.utveckling = () => {
  const last4 = wk.slice(-5,-1).reduce((a,b)=>a+b.n,0);
  const sq = S.hist.flatMap(h=>h.items.filter(i=>i.slug==="knaboj-skivstang").map(i=>({date:h.date, kg:Math.max(...i.sets.filter(s=>s.done).map(s=>s.kg))}))).filter(x=>isFinite(x.kg));
  const best = sq.length ? Math.max(...sq.map(x=>x.kg)) : 0, first = sq[0]?.kg || 0;
- const per = ["MD+1","MD+2","MD-2","MD-1","Extra"].map(l=>({l, n:S.hist.filter(h=>h.label===l).length}));
+ const per = ["MD+1","MD+2","MD+3","MD-4","MD-3","MD-2","MD-1","Extra"].map(l=>({l, n:S.hist.filter(h=>h.label===l).length}));
  const mx = Math.max(1,...per.map(p=>p.n)), mxw = Math.max(1,...wk.map(w=>w.n));
- const ty = {"MD+1":"heavy","MD+2":"power","MD-2":"explosive","MD-1":"priming","Extra":"extra"};
+ const ty = {"MD+1":"heavy","MD+2":"power","MD+3":"extra","MD-4":"heavy","MD-3":"power","MD-2":"explosive","MD-1":"priming","Extra":"extra"};
  return `<h1>Utveckling</h1><p class="lead">Kurvor och historik från dina loggade pass.</p>
  <div class="grid3"><div class="kpi"><div class="v">${last4}</div><p>gympass senaste fyra veckorna</p></div>
  <div class="kpi"><div class="v">${best}<small> kg</small></div><p>bästa set i knäböj, 5 reps, 2 kvar${first?` (+${best-first} kg sedan start)`:""}</p></div>
@@ -649,7 +650,7 @@ VIEWS.utveckling = () => {
  <div class="fig" id="fig" data-pts='${esc(JSON.stringify(sq))}'><svg id="chart" role="img" aria-label="Graf över bästa set i knäböj"></svg></div>
  <div class="grid2"><div><h2>Pass per vecka</h2><div class="bars">${wk.map(w=>`<div class="bar"><span>${esc(fmt(w.m))}</span><i style="width:${w.n/mxw*100}%;--c:var(--blue)"></i><em>${w.n}</em></div>`).join("")}</div></div>
  <div><h2>Pass per MD-dag</h2><div class="bars">${per.map(p=>`<div class="bar"><span class="md t-${ty[p.l]}">${p.l}</span><i style="width:${p.n/mx*100}%;--c:var(--ink)"></i><em>${p.n}</em></div>`).join("")}</div>
- <h2>Senaste pass</h2>${S.hist.slice(-5).reverse().map(h=>`<div class="it"><span class="md t-${h.type}" style="min-width:0">${esc(h.label)}</span><div><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10</span></div><span></span></div>`).join("")}</div></div>
+ <h2>Senaste pass</h2>${S.hist.slice(-5).reverse().map(h=>`<div class="it hist"><span class="md t-${h.type}">${esc(h.label)}</span><div><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10</span></div><span></span></div>`).join("")}</div></div>
  <p class="sample">Historiken är exempeldata för demon. Dina egna loggade pass läggs till här.</p>`;
 };
 function drawChart(){
@@ -685,6 +686,8 @@ VIEWS.lag = () => {
    <div class="seg"><button data-a="shares" data-v="1" aria-pressed="${p.shares}">Dela med tränaren</button><button data-a="shares" data-v="0" aria-pressed="${!p.shares}">Dela inte</button></div>
    <p><button class="link" data-a="peek">Se vad tränaren ser</button></p></div>
   <div class="box soft" style="margin-top:16px"><b>Dina data</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Allt i demon sparas bara i den här webbläsaren.</p>
+   <div class="field"><span class="l">Testa dagar mellan matcherna</span><div class="chips">${[4,7,8,9,10,11,14].map(g=>`<button class="chip" data-a="testGap" data-v="${g}">${g}</button>`).join("")}</div>
+   <p class="sample" style="margin:0">Byter ut kommande matcher mot exempel. Återställ demon tar tillbaka dem.</p></div>
    <button class="btn sm ghost" data-a="reset">Återställ demon</button></div>
  </div></div>`;
 };
@@ -1172,6 +1175,8 @@ const A = {
  little(v){ const m=S.plan.matches.find(x=>x.id===v); m.little=!m.little; save(); render(); },
  delMatch(v){ S.plan.matches=S.plan.matches.filter(x=>x.id!==v); S.sheet=null; save(); render(); toast("Matchen är borttagen. Etiketterna är omräknade."); },
  addMatch(){ const d=$("md").value, o=$("mo").value.trim()||"Match"; if(!d) return; S.plan.matches.push({id:"m"+Date.now(), date:d, opponent:o, little:false}); S.sheet=null; save(); render(); toast("Matchen är inlagd. MD-etiketterna är omräknade."); },
+ testGap(v){ const g=+v, last=S.plan.matches.filter(m=>m.date<=T).sort((a,b)=>a.date<b.date?1:-1)[0]?.date || add(T,-2); const first=add(last,g)>T?add(last,g):add(T,g);
+  S.plan.matches=[...S.plan.matches.filter(m=>m.date<=T), ...["IK Norrsken","Redbergslid","Kroppskultur"].map((o,i)=>({id:"g"+i, date:add(first,g*i), opponent:o, little:false}))]; S.view="plan"; save(); render(); scrollTo(0,0); toast(`Nu är det ${g} dagar mellan matcherna.`); },
  prof(v){ const [k,x]=v.split(":"); S.prof[k]=x; save(); render(); },
  focus(v){ const f=S.prof.focus, i=f.indexOf(v); if(i>=0) f.splice(i,1); else if(f.length<3) f.push(v); else { toast("Högst tre fokus."); return; } save(); render(); },
  shares(v){ S.prof.shares = v==="1"; save(); render(); },

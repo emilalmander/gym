@@ -77,6 +77,15 @@ fullt ut i `tests/unit/md.test.ts`.
 `suggestSession()` i `src/lib/suggest.ts` väljer övningar ur banken efter passtyp, vana,
 utrustning, fokus, position (målvakter får ljumskblock), mående och valda block.
 
+### Gymtillgänglighet (`src/lib/gym-access.ts`)
+
+Gym finns alla dagar utom de som spelaren stänger: återkommande veckodagar (med valfritt slutdatum) eller
+enstaka dagar, som går före. `planWithAccess()` kör `planDays()` med `trainingDays: "available"`, så att
+planträningar bara räknas som belastning. `proposeForAccess()` ger ett förslag fram till nästa match, eller
+`null` när cykeln inte påverkas. Används än så länge bara i Tavlan; appens sidor kör `trainingDays: "planned"`.
+
+Tavlan (den vita demon) ligger i `demo/tavlan/` och byggs med `npm run demo:tavlan` till `demo/dist/tavlan.html`.
+
 ## Loggning utan nät
 
 Klienten skapar setets id (UUID). Ett avbockat set läggs i en kö i `localStorage`

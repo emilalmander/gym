@@ -21,6 +21,8 @@
 // 3. Passdagar är dagar med planträning eller eget gympass. Har spelaren inte
 //    lagt in någon träning mellan två matcher räknas alla dagar. Utan match
 //    och utan inlagd träning räknas måndag, tisdag, torsdag och fredag.
+//    Med `trainingDays: "available"` styr i stället gymtillgängligheten
+//    (src/lib/gym-access.ts), och planträningar är bara belastning.
 // 4. Bakifrån: sista passdagen före nästa match är MD-1, den näst sista MD-2.
 //    Framifrån (efter återhämtningsdagen): MD+1 och MD+2. Räcker inte passen
 //    till styr nästa match: 1 pass = MD-1, 2 = MD-2 och MD-1,
@@ -73,6 +75,12 @@ export const REST_AFTER_MATCH: Record<RestAfterMatch, { name: string; text: stri
 
 /** Spelarens egna justeringar av planen. */
 export type PlanOptions = {
+  /**
+   * Vilka dagar som kan få gympass.
+   *   planned    Dagar med planträning eller eget gympass, om det finns några (standard).
+   *   available  Alla dagar utom `blocked`. Planträningar räknas bara som belastning.
+   */
+  trainingDays?: "planned" | "available";
   restAfterMatch?: RestAfterMatch;
   /** Dagar spelaren inte kan träna. */
   blocked?: string[];
@@ -249,7 +257,7 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
 
     // Regel 3: passdagar. Regel 8: dagar spelaren inte kan träna räknas inte.
     const days = range(first, segEnd).filter((d) => !blocked.has(d));
-    const training = days.filter(isTrainingDay);
+    const training = options.trainingDays === "available" ? [] : days.filter(isTrainingDay);
     // Utan inlagd träning: alla dagar mellan två matcher, annars mån, tis, tor och fre.
     let candidates =
       training.length > 0 ? training : prev && next ? days : days.filter((d) => [0, 1, 3, 4].includes(daysBetween(weekStartISO(d), d)));
@@ -260,6 +268,13 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
     if (prev && !restDay && !plans.has(segStart) && !blocked.has(segStart)) plans.set(segStart, afterMatch());
   }
 
+  // Utan gym dagen efter match är det fortfarande återhämtning.
+  const closedDay = (date: string): Plan => {
+    const type = plans.get(date)?.type;
+    const afterMatch = options.trainingDays === "available" && (type === "recovery" || type === "compensation");
+    return afterMatch ? { label: "Vila", type: "recovery" } : { label: "", type: "rest" };
+  };
+
   return range(from, to).map((date) => {
     let dNext: number | null = null;
     let dPrev: number | null = null;
@@ -268,7 +283,7 @@ export function planDays(from: string, count: number, matches: MatchInput[], fie
       if (diff >= 0 && (dNext === null || diff < dNext)) dNext = diff;
       if (diff <= 0 && (dPrev === null || -diff < dPrev)) dPrev = -diff;
     }
-    let plan: Plan = dNext === 0 ? { label: "MD", type: "match" } : blocked.has(date) ? { label: "", type: "rest" } : (plans.get(date) ?? { label: "", type: "rest" });
+    let plan: Plan = dNext === 0 ? { label: "MD", type: "match" } : blocked.has(date) ? closedDay(date) : (plans.get(date) ?? { label: "", type: "rest" });
     const override = dNext !== 0 && !blocked.has(date) ? overrides[date] : undefined;
     if (override && override !== plan.type) {
       plan = override === "rest" ? { label: "", type: "rest" } : { label: DAY_TYPES[plan.type].session ? plan.label : "Extra", type: override };

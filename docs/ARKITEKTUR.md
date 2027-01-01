@@ -175,3 +175,9 @@ En godkänd vecka sparas i `S.ath.weeks` och ändras bara av användaren. Veckor
 
 Bål (`core`) och rörlighet (`mobility`) är egna passtyper. Idrottarens MD+3 är fortfarande Core och rörlighet, enligt
 dokumentet. Rörlighet kan läggas till för hand på en dag i båda profilerna (`mobStore()`) och räknas inte in i veckans antal.
+
+### Ändra dagens pass och extrapass
+
+I Tavlan har varje övning i dagens pass Justera, Byt och tärning, med samma rader (`editRows`) som i Mina pass. Ändringarna
+sparas i `S.dayEdit` för den dagen och gäller så länge passtypen är densamma. Andra dagar, profilen och övningsurvalet
+påverkas inte. Extrapass ligger i `S.extra`, skilt från matchcykeln och Atletens vecka, och räknas inte in i veckans antal.

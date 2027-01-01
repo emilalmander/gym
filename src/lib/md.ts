@@ -136,7 +136,7 @@ export const DAY_TYPES: Record<DayType, { name: string; short: string; minutes: 
 /** Minst så här många dagar mellan matcherna räknas som ett långt uppehåll. */
 export const LONG_GAP = 9;
 /** Längre än så här mellan matcherna: passen i mitten heter UTV i stället för MD+n. */
-const LABEL_GAP = 14;
+export const LABEL_GAP = 14;
 
 const FIELD_RANK: Record<FieldIntensity, number> = { light: 0, normal: 1, hard: 2 };
 

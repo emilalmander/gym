@@ -36,7 +36,8 @@ const SCORE = {
 /** Gympass i rad före (MD+1, MD+2, MD+3) och efter (MD-2, MD-1). */
 export type Around = { before: number; after: number };
 
-function allowed(roles: GapRole[]): boolean {
+/** Får rollerna ligga så här mellan MD+3 och MD-2? */
+export function gapAllowed(roles: GapRole[]): boolean {
   const heavy = roles.indexOf("MD-4");
   const power = roles.indexOf("MD-3");
   if (!roles.includes("rest")) return false;
@@ -46,7 +47,8 @@ function allowed(roles: GapRole[]): boolean {
   return power !== 0;
 }
 
-function scoreOf(days: GapDay[], roles: GapRole[], around: Around): number {
+/** Poäng för dagarna mellan MD+3 och MD-2. */
+export function gapScore(days: GapDay[], roles: GapRole[], around: Around): number {
   let score = 0;
   roles.forEach((role, i) => {
     if (role === "rest") return;
@@ -89,7 +91,7 @@ export function rankGap(days: GapDay[], around: Around = { before: 3, after: 2 }
     for (const power of [null, ...open]) {
       if (heavy !== null && heavy === power) continue;
       const roles = days.map((_, i): GapRole => (i === heavy ? "MD-4" : i === power ? "MD-3" : "rest"));
-      if (allowed(roles)) out.push({ roles, score: scoreOf(days, roles, around) });
+      if (gapAllowed(roles)) out.push({ roles, score: gapScore(days, roles, around) });
     }
   }
   return out.sort((a, b) => b.score - a.score || a.roles.join().localeCompare(b.roles.join()));

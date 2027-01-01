@@ -91,6 +91,19 @@ Med `extras: "roles"` fylls inte dagarna mellan MD+2 och MD-2. MD+3 (core och r�
 poängsätter dem, bäst först. Poängen är startvärden i `SCORE`. Över 14 dagar mellan matcherna blir
 mittendelen utvecklingspass högst fyra dagar i veckan. `planWithAccess()` använder alltid det här läget.
 
+### Förslag och godkännande (`src/lib/cycle-choice.ts`)
+
+`showPlan()` visar appens cykel med spelarens sparade cykler ovanpå. En sparad cykel hör till två matcher,
+så en ändrad match nollställer den. `searchCycle()` tar fram alla rimliga cykler, bäst först, med låsta
+dagar och pass som redan är gjorda. Utan låsta dagar ger den samma cykel som `planWithAccess()` (testat).
+
+- `proposeChange()`: match, gymtillgänglighet eller handboll ändras. `null` = fråga inte.
+- `otherProposals()`, `changeDay()`, `moveMissed()`: annat förslag, egen ändring, flyttat pass.
+- `keepShown()`, `approveShown()`, `savedWith()`: behåll, godkänn, välj ett förslag.
+
+Dagar som varit ändras aldrig. Ett missat pass läggs bara in igen när spelaren flyttar det eller ber om
+en ny cykel. Alternativ finns mellan två matcher med högst 14 dagar emellan.
+
 Tavlan (den vita demon) ligger i `demo/tavlan/` och byggs med `npm run demo:tavlan` till `demo/dist/tavlan.html`.
 
 ## Loggning utan nät

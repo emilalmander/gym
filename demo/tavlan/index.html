@@ -20,7 +20,10 @@ LAYOUT: flikar överst, bred enkel kolumn, fokusläge i helskärm när passet k�
 html{scroll-padding-top:120px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer}
+button{cursor:pointer;touch-action:manipulation}
+button,a,label,summary{-webkit-tap-highlight-color:transparent}
+button:active{opacity:.75}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :focus-visible{outline:3px solid var(--blue2);outline-offset:2px}
 .cond{font-stretch:70%;font-variation-settings:"wdth" 70}
 .wide{font-variation-settings:"wdth" 118}
@@ -75,6 +78,7 @@ h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
 .poster ol{margin:0;padding:0;list-style:none;display:grid;gap:0}
 .poster li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--hair)}
 .poster li .n{font-weight:900;color:var(--blue2)}
+.poster li em{display:none}.acts{display:flex;gap:8px;flex-wrap:wrap}
 .poster li span{display:block;font-size:13px;color:var(--mute)}
 .note{font-size:14px;padding:10px 12px;border-left:4px solid var(--org);background:var(--bg2)}
 .pillrow{display:flex;gap:6px;flex-wrap:wrap}
@@ -89,7 +93,7 @@ h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
 /* tidslinje */
 .cycle{position:relative;border-top:3px solid var(--line)}
 .dayrow{display:grid;grid-template-columns:86px 74px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:12px 4px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left}
-.dayrow:hover{background:var(--bg2)}
+@media(hover:hover){.dayrow:hover{background:var(--bg2)}}
 .dayrow[aria-current=date]{background:var(--bg2);box-shadow:inset 6px 0 0 var(--blue)}
 .dayrow .d{font-weight:800;font-size:15px;line-height:1.15}
 .dayrow .d span{display:block;font-weight:500;font-size:13px;color:var(--mute)}
@@ -109,7 +113,7 @@ h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
 .bars.vol .bar{grid-template-columns:64px minmax(0,1fr) 96px}.bars.vol em small{display:block;font-weight:500;font-size:12px;color:var(--mute)}.inj.rem{border-color:var(--blue)}
 .trv{display:grid;border-top:1px solid var(--hair)}.trv>div{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--hair)}.trv em{font-style:normal;color:var(--mute)}
 .card{display:block;width:100%;text-align:left;border:2px solid var(--hair);background:var(--bg);border-radius:8px;padding:14px 16px}
-.card:hover{border-color:var(--line)}
+@media(hover:hover){.card:hover{border-color:var(--line)}}
 .card b{display:block;font-size:18px;margin:6px 0 2px}
 .card span.s{font-size:13px;color:var(--mute)}
 .tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:light-dark(#e6eaff,#1f2550);color:var(--blue2)}
@@ -131,7 +135,7 @@ textarea.in{height:80px;padding:10px 12px;resize:vertical}
 .idx button{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;border-bottom:1px solid var(--hair);background:none;padding:10px 4px;text-align:left;font-weight:700}
 .idx button[aria-pressed=true]{color:var(--blue2);box-shadow:inset 4px 0 0 var(--blue);padding-left:12px}
 .exrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--hair);background:none;padding:12px 4px;text-align:left}
-.exrow:hover{background:var(--bg2)}
+@media(hover:hover){.exrow:hover{background:var(--bg2)}}
 .exrow b{font-weight:700}
 .exrow span{display:block;font-size:13px;color:var(--mute)}
 .lvl{font-size:12px;font-weight:800;color:var(--mute);white-space:nowrap}
@@ -157,7 +161,7 @@ td.n{text-align:right;font-weight:800}
 .ov{position:fixed;inset:0;z-index:40;background:rgb(0 0 0/.45);display:flex;justify-content:flex-end}
 .ov>.panel{width:min(520px,100%);height:100%;overflow:auto;background:var(--bg);border-left:3px solid var(--line);padding:20px 22px 40px}
 .panel h3{font:900 30px/1 Archivo;font-variation-settings:"wdth" 70;text-transform:uppercase;margin:12px 0 8px}
-.x{border:2px solid var(--line);background:var(--bg);border-radius:6px;height:40px;padding:0 14px;font-weight:800}
+.x{flex:none;white-space:nowrap;border:2px solid var(--line);background:var(--bg);border-radius:6px;height:40px;padding:0 14px;font-weight:800}
 .it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hair)}
 .it .n{font-weight:900;color:var(--blue2)}
 .cyc-ok{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px;font-size:14px}
@@ -286,6 +290,75 @@ h3.sub{font:800 15px Archivo;text-transform:uppercase;letter-spacing:.04em;margi
  .loglist>div{grid-template-columns:84px 44px minmax(0,1fr)}
  .rdone{width:100%}
 }
+.nav-more,.tabs svg{display:none}
+.mdhelp{margin-top:18px}.mdhelp summary{cursor:pointer;font-weight:800;padding:12px 0}.mdhelp p{margin:0 0 8px;color:var(--mute);max-width:60ch}
+.more{display:grid}.more button{display:flex;align-items:center;gap:14px;min-height:60px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font-weight:800;font-size:18px}.more small{display:block;font-size:14px;font-weight:500;color:var(--mute)}.more svg{width:26px;height:26px;flex:none}
+/* Telefon: menyn längst ner, större tryckytor och text */
+@media(max-width:760px){
+ html{scroll-padding-top:64px}
+ main{padding-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .hrow{padding-block:6px}
+ .role button{min-height:36px;padding:0 12px;font-size:14px}
+ .tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;gap:0;padding:0 4px env(safe-area-inset-bottom);background:var(--bg);border-top:2px solid var(--line);overflow:visible}
+ .tabs button{flex:1 1 auto;display:grid;justify-items:center;align-content:center;gap:3px;min-height:60px;margin:0;padding:4px 2px;border:0;font-size:11.5px;line-height:1.1;font-variation-settings:"wdth" 88;white-space:nowrap}
+ .tabs button svg{display:block;width:24px;height:24px}
+ .tabs button[aria-current=page]{color:var(--blue2)}
+ .tabs .sec{display:none}.tabs .nav-more{display:grid}
+ .live{bottom:calc(72px + env(safe-area-inset-bottom))}
+ .toast{bottom:calc(78px + env(safe-area-inset-bottom));width:max-content}
+ .btn.sm,.chip,.seg button,.link,.rb,.x,.step button,.rest button,.hc .dots button,.remind .in,.rfx .in{min-height:44px}
+ .hc .dots button{height:44px}
+ .step button{width:44px}
+ .link{display:inline-flex;align-items:center}
+ p .link,.sample .link{display:inline;min-height:0;padding:10px 0}
+ .chips{gap:8px}.chip{padding:6px 15px;font-size:15px}
+ .btn.sm{font-size:15px;padding:0 14px}
+ .poster .big{min-height:170px;padding:16px 18px}
+ .poster .side{padding:16px 16px 18px}
+ .poster .side .btn{flex:1 1 auto}
+ .poster li span,.it span:not(.md),.exrow span,.sample,.dayrow .w span,.dayrow .d span,.rinfo span,.inj span,.well small,.hcard .s,.ftop .t span,.card span.s,.ends,.hgraph small,.rtop small{font-size:14px}
+ .exrow{grid-template-columns:minmax(0,1fr);gap:4px;min-height:60px}.exrow b{font-size:16px}
+ .grid3{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.kpi .v{font-size:36px}.kpi p{line-height:1.3}
+ .ov>.panel{border-left:0;padding:0 16px calc(32px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+ .fbody{overscroll-behavior:contain}
+ .prog{padding-top:0}.prog button{height:32px;background:none;position:relative}.prog button:after{content:"";position:absolute;inset:12px 0;border-radius:2px;background:var(--hair)}.prog button.d:after{background:var(--ink)}.prog button.c:after{background:var(--blue)}
+ .prog button.c,.prog button.d{background:none}
+ .srow,.colh{grid-template-columns:22px minmax(0,1.15fr) minmax(0,1fr) 52px}
+ .num{grid-template-columns:38px minmax(0,1fr) 38px;height:56px}.num input{padding:0;font-size:18px}.chk{height:56px}
+ /* fasta knappar ovanför menyn */
+ .acts{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:25;flex-wrap:nowrap;padding:8px 12px;background:var(--bg);border-top:1px solid var(--hair)}
+ .acts .btn{flex:1 1 auto;min-height:52px;padding:0 8px;font-size:15px;white-space:nowrap}.acts .btn.pri{flex:2 1 auto;font-size:17px}
+ main:has(.acts){padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+ body:has(.acts) .live.on{bottom:calc(138px + env(safe-area-inset-bottom))}body:has([data-v=idag] .acts) .live.on{display:none}
+ body:has(.acts) .toast{bottom:calc(144px + env(safe-area-inset-bottom))}
+ header{position:static;border-bottom-width:2px}
+ h1{font-size:30px}.lead{font-size:15px;margin-bottom:12px}
+ .poster .big{min-height:0;gap:6px}.poster .big>div:last-child{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.poster .lbl{font-size:58px}.poster .lbl.word{font-size:44px}.poster .nm{font-size:22px}.poster .big:after{width:150px;height:150px;right:-50px;bottom:-60px}
+ .poster .side{padding:12px 14px;gap:8px}.poster .side .pillrow{position:absolute;right:30px;margin-top:-52px;display:none}
+ .poster li{grid-template-columns:20px minmax(0,1fr) auto;padding:7px 0;align-items:baseline}.poster li div span{display:none}.poster li em{display:block;font-style:normal;font-size:14px;color:var(--mute);white-space:nowrap}.poster li b{font-size:15px;line-height:1.25}
+ .rehab{padding:10px 12px;gap:6px;border-width:2px}.rtop small{display:none}
+ [data-v=idag] h2{margin-top:22px}
+ /* cykeln som en rad att svepa i */
+ #main .cycle.compact{display:flex;gap:6px;overflow-x:auto;border-top:0;padding:2px 0 8px;scrollbar-width:none}
+ #main .cycle.compact .dayrow,#main .cycle.compact .dayrow.match{display:grid;grid-template-columns:1fr;justify-items:center;align-content:center;gap:5px;flex:0 0 66px;width:66px;min-height:84px;padding:8px 2px;border:2px solid var(--hair);border-radius:8px;text-align:center}
+ #main .cycle.compact .dayrow[aria-current=date]{border-color:var(--blue);box-shadow:none}
+ #main .cycle.compact .dayrow .w{display:none}#main .cycle.compact .dayrow .d{font-size:14px}#main .cycle.compact .dayrow .d span{font-size:12px}#main .cycle.compact .md{min-width:54px;padding:0 2px;font-size:13px}
+ #main .cycle.compact .dayrow:has(.ballm) .d:after{content:"Handboll";display:block;font-size:10.5px;font-weight:700;color:var(--blue2)}
+ .dayrow{min-height:56px;padding:8px 4px}.dayrow .w>span:not(.mk){display:none}.panel .dayrow .w>span:not(.mk){display:block}
+ /* hopfällda delar */
+ .fold{border-bottom:1px solid var(--hair)}.fold>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;min-height:56px;cursor:pointer;list-style:none;padding:8px 2px}
+ .fold>summary::-webkit-details-marker{display:none}.fold>summary:after{content:"";grid-area:1/2/span 2;width:9px;height:9px;border:solid var(--mute);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);margin:-4px 4px 0 0}.fold[open]>summary:after{transform:rotate(-135deg);margin-top:4px}
+ .fold>summary b{font-size:16px;line-height:1.3}.fold>summary span{grid-column:1;font-size:14px;line-height:1.35;color:var(--mute)}
+ .fold[open]{padding-bottom:16px}.fold .hc{border-top:0;padding-top:0}
+ .grid2:has(>div>.fold){gap:0}
+ [data-v=lag] .box:not(.soft){padding:8px 14px}[data-v=lag] .fold .box.soft{border:0;padding:0;margin:0!important}
+ .exrow span span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ /* paneler nerifrån, med stängknappen vid tummen */
+ .ov{align-items:flex-end}.ov>.panel{display:flex;flex-direction:column;height:auto;max-height:92%;border-radius:16px 16px 0 0;padding:18px 16px 0}
+ .panel>*{flex:none}.panel>.x:first-child{order:99;position:sticky;top:auto;bottom:0;margin:12px -16px 0;height:auto;min-height:calc(56px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);border-width:2px 0 0;border-radius:0;box-shadow:none}
+ .panel>.btn.pri[data-a=startDay]{position:sticky;bottom:64px;z-index:2;min-height:52px}
+ .panel .md{justify-self:start;align-self:flex-start}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -303,6 +376,7 @@ h3.sub{font:800 15px Archivo;text-transform:uppercase;letter-spacing:.04em;margi
 </header>
 <main id="main"><p>Laddar GAMEPLAN GYM…</p></main>
 <div id="layer"></div>
+<div id="toast" role="status"></div>
 <script>/*GP*/</script>
 <script>
 /* ===== Gemensam kärna: övningsbank, MD-plan och passförslag ===== */
@@ -586,28 +660,79 @@ const access = () => isAth() ? S.ath.access : S.plan.access;
 const myShared = () => S.coach.filter(c => c.share.mode==="all" || (c.share.mode==="some" && c.share.members.includes(S.prof.name)));
 
 const TABS_P = [["idag","Idag"],["plan","Matchcykeln"],["pass","Mina pass"],["ovningar","Övningar"],["utveckling","Utveckling"],["halsa","Hälsa"],["lag","Profil"]];
+const VIEWS = {}, SHEETS = {};
+const ICON = {idag:'<path d="M4 10h16M8 3v4M16 3v4M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M12 13v4M10 15h4"/>', plan:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', pass:'<path d="M3 12h18M6 7v10M18 7v10M9 9v6M15 9v6"/>', utveckling:'<path d="M4 19h16M5 15l5-5 4 3 6-8"/>', mer:'<path d="M5 7h14M5 12h14M5 17h14"/>', ovningar:'<path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/>', halsa:'<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.600a4.200 4.200 0 0 1 7.500 2.400C19.500 15.400 12 20 12 20z"/>', lag:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20c1-4 4-6 7.500-6s6.500 2 7.500 6"/>', laget:'<circle cx="9" cy="9" r="3.500"/><path d="M3 19c.6-3.500 3-5 6-5s5.400 1.500 6 5M16 6a3.500 3.500 0 0 1 0 6.500M18 14.500c1.700.8 2.700 2.300 3 4.500"/>', lagpass:'<path d="M3 12h18M6 7v10M18 7v10M9 9v6M15 9v6"/>'};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]||""}</svg>`;
+const MORE = {ovningar:"Alla övningar och hur de görs", halsa:"Hur du mår, skador och rehab", lag:"Mål, antal pass och inställningar"};
+SHEETS.more = () => `<button class="x" data-a="close">Stäng</button><h3>Mer</h3><div class="more">${(isAth()?TABS_A:TABS_P).filter(t=>MORE[t[0]]).map(([k,n])=>`<button data-a="go" data-v="${k}">${icon(k)}<span>${n}<small>${MORE[k]}</small></span></button>`).join("")}</div>`;
 const TABS_A = TABS_P.map(([k,n])=>[k, k==="plan"?"Kalender":n]);
 const TABS_C = [["laget","Laget"],["lagpass","Lagets pass"],["ovningar","Övningar"]];
 
 function render(){
  const tabs = S.role==="tranare" ? TABS_C : isAth() ? TABS_A : TABS_P;
  if(!tabs.some(t=>t[0]===S.view)) S.view = tabs[0][0];
- $("tabs").innerHTML = tabs.map(([k,n]) => `<button data-a="go" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${n}</button>`).join("");
+ $("tabs").innerHTML = tabs.map(([k,n]) => `<button data-a="go" data-v="${k}" ${S.role==="spelare"&&MORE[k]?'class="sec"':""} ${S.view===k?'aria-current="page"':''}>${icon(k)}${n}</button>`).join("") + (S.role==="spelare" ? `<button class="nav-more" data-a="sheet" data-v="more" ${MORE[S.view]?'aria-current="page"':""}>${icon("mer")}Mer</button>` : "");
  $("r-sp").setAttribute("aria-pressed", S.role==="spelare"); $("r-tr").setAttribute("aria-pressed", S.role==="tranare");
  $("live").classList.toggle("on", !!S.active && S.role==="spelare");
  if(S.active){ const all = S.active.items.flatMap(i=>i.log), d = all.filter(s=>s.done).length; $("livet").textContent = `Pass pågår · ${d}/${all.length} set · Fortsätt`; }
  $("main").innerHTML = VIEWS[S.view]();
- renderLayer();
+ phone(); renderLayer();
  if(S.view==="utveckling") drawChart();
+}
+/* Telefon: långa sidor fälls ihop till rubriker, så att allt nås utan att rulla långt. */
+const PH = matchMedia("(max-width:760px)"), folds = {};
+PH.addEventListener("change", () => render());
+function foldUp(head, nodes, title, value, open){
+ const key = S.view+"|"+title, d = document.createElement("details"), s = document.createElement("summary");
+ d.className = "fold"; d.open = folds[key] ?? open; head.before(d); s.innerHTML = `<b>${esc(title)}</b>${value?`<span>${esc(value)}</span>`:""}`; d.append(s, ...nodes);
+ d.addEventListener("toggle", () => { folds[key] = d.open; if(d.open && d.querySelector("#chart")) drawChart(); });
+}
+const restUntil = (el, stop) => { const o = []; for(let n = el.nextElementSibling; n && !n.matches(stop); n = n.nextElementSibling) o.push(n); return o; };
+const plain = el => [...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join("").trim();
+function phone(){
+ if(!PH.matches) return; const m = $("main"), v = S.view;
+ m.dataset.v = v;
+ if(v==="idag"){
+  const q = [...m.querySelectorAll("h2")].find(x=>plain(x)==="Hälsokollen"); if(q){ const h = S.health[T]||{}, n = HQ.filter(x=>h[x.k]).length; foldUp(q, restUntil(q,"h2"), "Hälsokollen", `${n} av 4 besvarade`, false); q.remove(); }
+  const c = m.querySelector(".cycle.compact"), t = c?.querySelector("[aria-current=date]"); if(t) c.scrollLeft = t.offsetLeft - c.offsetLeft - 8;
+ }
+ if(["utveckling","halsa","laget"].includes(v)) [...m.querySelectorAll("h2")].forEach((q,i)=>{ foldUp(q, restUntil(q,"h2"), plain(q), v==="halsa"&&i===1 ? `${S.inj.filter(x=>x.active).length} aktiva` : v==="halsa"&&i===2 ? `${S.rehab.filter(x=>x.active).length} aktiva` : "", i===0); q.remove(); });
+ if(v==="ovningar" && !S.bankQ) [...m.querySelectorAll("#banklist>.grp")].forEach((q,i)=>{ const rows = restUntil(q,".grp"); foldUp(q, rows, plain(q), `${rows.length} övningar`, i===0); q.remove(); });
+ if(v==="plan") [...m.querySelectorAll(".weekhead")].forEach(q=>{ const rows = restUntil(q,".weekhead,.mdhelp,h2"), now = rows.some(x=>x.matches("[aria-current=date]")), t = plain(q) || q.querySelector("span").textContent, btn = q.querySelector("button"); foldUp(q, rows, t, btn ? btn.textContent.split(" · ")[0] : "", now); const d = q.previousElementSibling; if(btn){ btn.textContent = "Ändra veckan"; btn.className = "btn sm ghost"; d.append(btn); } q.remove(); });
+ if(v==="lag") [...m.querySelectorAll(".box>.field")].forEach(f=>{
+  const l = f.querySelector(":scope>.l,:scope>label"); if(!l || f.tagName==="DETAILS" || f.querySelector("#pn,#exn") || f.closest(".soft")) return;
+  const on = [...f.querySelectorAll("[aria-pressed=true]")].map(x=>x.textContent).join(", "), ta = f.querySelector("textarea"), pv = f.querySelector(":scope>p:not(.sample)");
+  const after = []; for(let n = f.nextElementSibling; n && n.matches("p.sample"); n = n.nextElementSibling) after.push(n);
+  foldUp(f, [f, ...after], plain(l), ta ? ta.value.slice(0,60)||"Inget angivet" : on || (pv ? plain(pv) : "") || "Inget valt", false); l.remove();
+ });
+ if(v==="lag"){ const b = [...m.querySelectorAll(".box.soft")].find(x=>x.firstElementChild?.textContent==="Dina data"); if(b){ b.firstElementChild.remove(); foldUp(b,[b],"Testa och återställ demon","",false); } }
 }
 function renderLayer(){
  let h = "";
  if(S.active && S.active.open) h += focusView();
  else if(S.sheet) h += `<div class="ov" data-a="closeov"><div class="panel" data-stop>${SHEETS[S.sheet.k]()}</div></div>`;
- if(S.toast) h += `<div class="toast" role="status">${esc(S.toast)}</div>`;
- $("layer").innerHTML = h;
+ const key = S.active?.open ? `f${S.active.id}|${S.active.cur||0}|${!!S.active.finish}` : S.sheet ? `s${S.sheet.k}|${S.sheet.id||S.sheet.date||S.sheet.slug||S.sheet.m||""}|${S.sheet.step??""}` : "", box = () => $("layer").querySelector(".panel,.fbody"), top = key && key===renderLayer.key ? box()?.scrollTop||0 : 0;
+ $("layer").innerHTML = h; renderLayer.key = key; if(top && box()) box().scrollTop = top;
+ document.documentElement.style.overflow = h ? "hidden" : "";
+ showToast(); setTimeout(syncBack, 0);
 }
-function toast(t){ S.toast = t; renderLayer(); clearTimeout(toast.t); toast.t = setTimeout(()=>{S.toast=null; renderLayer();}, 2600); }
+/* Meddelanden ligger för sig, så att tangentbordet inte stängs när de försvinner. */
+function showToast(){ $("toast").innerHTML = S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ""; }
+/* Androids bakåtknapp stänger det som är öppet i stället för att lämna sidan. */
+const back = {on:false, skip:0};
+const layerOpen = () => !!(S.active?.open || S.sheet);
+function syncBack(){
+ try{
+  if(layerOpen() && !back.on && !back.skip){ history.pushState({gp:1}, ""); back.on = history.state?.gp===1; }
+  else if(!layerOpen() && back.on){ back.on = false; if(history.state?.gp===1){ back.skip++; history.back(); } }
+ }catch{}
+}
+addEventListener("popstate", () => {
+ if(back.skip){ back.skip--; if(layerOpen()) syncBack(); return; }
+ if(!back.on) return; back.on = false;
+ if(S.active?.open){ if(S.active.finish) A.unfinish(); else A.minimize(); } else if(S.sheet?.prev) A.sheet("back"); else if(S.sheet) A.close();
+});
+function toast(t){ S.toast = t; showToast(); clearTimeout(toast.t); toast.t = setTimeout(()=>{S.toast=null; showToast();}, 2600); }
 
 /* ---------- IDAG ---------- */
 const ownProf = () => ({...S.prof, ease:S.trainer.ease, ...(isAth() ? {avoid:S.ath.avoid, swap:S.trainer.swap} : {})});
@@ -621,7 +746,7 @@ const CAT_OF = {heavy:"styrka",compensation:"styrka",strength:"styrka",power:"po
 const extrasOn = d => S.extra.filter(x=>x.date===d);
 const extraDone = x => S.hist.some(h=>h.xid===x.id);
 function nextSessionDay(){ return planDays(T, add(T,14)).find(d => d.session); }
-const VIEWS = {}, SHEETS = {};
+
 
 /* ---------- PERSONLIG TRÄNARE (src/lib/coach.ts) ----------
    Högst ett förslag i taget. Efter ett svar är det tyst i tre dagar, och samma förslag väntar minst två veckor. */
@@ -731,17 +856,17 @@ VIEWS.idag = () => {
  if(s){
   side = `<div class="pillrow"><span class="pill">${s.minutes} min</span>${d.field?`<span class="pill ball">${BALL} Handboll, ${({light:"lätt",normal:"normal",hard:"tuff"})[d.field]}</span>`:""}${d.compressed?'<span class="pill">Täta matcher</span>':""}</div>
   ${LEN[d.type]&&!logged.length?`<div class="chips" role="group" aria-label="Passets längd">${Object.entries(LENS).map(([k,n])=>`<button class="chip" data-a="tweak" data-v="len:${k}" aria-pressed="${s.len===k}">${n}</button>`).join("")}</div>`:""}
-  <ol>${s.items.map((it,i)=>`<li><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}${it.ss?` · superset ${it.ss}`:""}</span></div></li>`).join("")}</ol>
+  <ol>${s.items.map((it,i)=>`<li><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}${it.ss?` · superset ${it.ss}`:""}</span></div><em>${it.sets} × ${esc(it.reps)}</em></li>`).join("")}</ol>
   ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}
   ${logged.length ? `<p class="done">✓ Du har loggat ${esc(logged[0].title.toLowerCase())} idag.</p>` : ""}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto">
+  <div class="acts" style="margin-top:auto">
    ${S.active ? `<button class="btn pri" data-a="resume">Fortsätt passet som pågår</button>` : `<button class="btn pri" data-a="startDay" data-v="${T}">Starta passet</button>`}
    <button class="btn ghost" data-a="day" data-v="${T}">Anpassa</button>
   </div>`;
  } else {
   side = `<p style="margin:0">${esc(describe(d.type))}</p>
   ${nd ? `<div class="box soft"><span class="small" style="color:var(--mute);font-size:13px">Nästa gympass</span><div style="display:flex;gap:10px;align-items:center;margin-top:6px">${md(nd)}<b>${esc(WDL[wdIdx(nd.date)])} · ${esc(TYPES[nd.type].name)}</b></div></div>` : ""}
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn" data-a="go" data-v="pass">Kör ett eget pass</button></div>`;
+  <div class="acts" style="margin-top:auto"><button class="btn" data-a="go" data-v="pass">Kör ett eget pass</button></div>`;
  }
  if(isAth()) return athToday(d, side, greet);
  const last = S.plan.matches.filter(m=>m.date<=T).sort((a,b)=>a.date<b.date?1:-1)[0];
@@ -868,7 +993,7 @@ function athCalendar(){
   if(i<0 && m<monday(S.ath.from)) return "";
   return `<div class="weekhead" style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span>${weekName(m)}</span>${i>=0?`<span style="display:flex;gap:12px;font-size:14px;text-transform:none;letter-spacing:0"><span>${w.ok?"Godkänd":"Förslag"}</span><button class="link" style="font-size:14px" data-a="aweek" data-v="${m}" aria-label="Ändra ${esc(weekName(m).toLowerCase())}">${Object.keys(w.days).length} pass · Ändra</button></span>`:""}</div>${days.map(dayRow).join("")}`; });
  return `<h1>Kalender</h1><p class="lead">Appen föreslår veckan utifrån dina mål och dagar. Inget är bestämt förrän du har godkänt det.</p>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="gymSheet">Dagar jag inte kan träna</button></div>
+ <div class="acts"><button class="btn" data-a="gymSheet">Dagar jag inte kan träna</button></div>
  <div style="margin-top:14px">${h.join("")}</div>`;
 }
 function athBars(){
@@ -944,9 +1069,10 @@ VIEWS.plan = () => {
    h += `<div class="weekhead" style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span>${weekName(m)}</span>${m>=monday(T)?`<button class="link" style="font-size:14px" data-a="week" data-v="${m}" aria-label="Ändra antal pass, ${esc(weekName(m).toLowerCase())}">${n} pass${own?", eget val":""} · Ändra</button>`:""}</div>`; }
   h += dayRow(d);
  }
- return `<h1>Matchcykeln</h1><p class="lead">Lägg in matcher och planträningar. Appen sätter MD-etiketter på dagar då du har gym: MD+1 tung styrka, MD+2 power, MD-2 explosivt, MD-1 priming och vila dagen efter match. När det är längre till nästa match tillkommer MD+3 core och rörlighet, MD-4 tung styrka, MD-3 power och fler vilodagar.</p>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ink" data-a="sheet" data-v="match">+ Match</button><button class="btn" data-a="day" data-v="${T}">+ Planträning</button><button class="btn" data-a="gymSheet">Dagar utan gym</button></div>
- <div style="margin-top:18px">${cycleBox()}</div><div style="margin-top:14px">${h}</div>`;
+ return `<h1>Matchcykeln</h1><p class="lead">Lägg in dina matcher, så planerar appen gympassen mellan dem. Tryck på en dag för att ändra den.</p>
+ <div class="acts"><button class="btn ink" data-a="sheet" data-v="match">+ Match</button><button class="btn" data-a="day" data-v="${T}">+ Planträning</button><button class="btn" data-a="gymSheet">Dagar utan gym</button></div>
+ <div style="margin-top:18px">${cycleBox()}</div><div style="margin-top:14px">${h}</div>
+ <details class="mdhelp"><summary>Vad betyder MD+1 och MD-2?</summary><p>MD är matchdagen. MD+1 är första träningsdagen efter matchen och MD-1 är dagen före nästa.</p><p>MD+1 tung styrka, MD+2 power, MD-2 explosivt och MD-1 priming. Är det längre mellan matcherna kan du även få MD+3 core och rörlighet, MD-4 tung styrka och MD-3 power.</p></details>`;
 };
 
 /* ---------- PASS ---------- */
@@ -961,13 +1087,12 @@ VIEWS.pass = () => {
  const sh = myShared(), list = S.passTab==="mina" ? S.mine : sh;
  return `<h1>Mina pass</h1><p class="lead">Dina sparade pass och pass som tränaren delat. Starta direkt eller ändra för din egen del.</p>
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-  <div class="seg"><button data-a="passTab" data-v="mina" aria-pressed="${S.passTab==="mina"}">Mina (${S.mine.length})</button><button data-a="passTab" data-v="tranare" aria-pressed="${S.passTab==="tranare"}">Från tränaren (${sh.length})</button></div>
-  <button class="btn pri sm" data-a="newPass" style="margin-left:auto">+ Nytt pass</button></div>
- <p style="margin:12px 0 0"><button class="link" data-a="impOpen">Öppna delat pass</button></p>
+  <div class="seg"><button data-a="passTab" data-v="mina" aria-pressed="${S.passTab==="mina"}">Mina (${S.mine.length})</button><button data-a="passTab" data-v="tranare" aria-pressed="${S.passTab==="tranare"}">Från tränaren (${sh.length})</button></div></div>
+ <div class="acts" style="margin-top:12px"><button class="btn pri" data-a="newPass">+ Nytt pass</button><button class="btn" data-a="impOpen">Öppna delat pass</button></div>
  <div class="grid2" style="margin-top:16px">${list.length ? list.map(p=>passCard(p, S.passTab==="mina"?"mine":"coach")).join("") : `<div class="empty">${S.passTab==="mina"?"Inga sparade pass än. Bygg ett med övningar från banken.":"Inga pass från tränaren än."}</div>`}</div>`;
 };
 VIEWS.lagpass = () => `<h1>Lagets pass</h1><p class="lead">Gör pass och dela dem med hela laget eller enskilda spelare. Spelarna kan ändra övningar för sin egen del.</p>
- <button class="btn pri" data-a="newPass">+ Nytt pass</button>
+ <div class="acts"><button class="btn pri" data-a="newPass">+ Nytt pass</button></div>
  <div class="grid2" style="margin-top:16px">${S.coach.map(p=>passCard(p,"coach")).join("")}</div>`;
 
 /* ---------- ÖVNINGAR ---------- */

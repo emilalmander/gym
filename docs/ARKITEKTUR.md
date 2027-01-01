@@ -202,3 +202,10 @@ Gränserna är startvärden och ligger överst i `coach.ts`. Läget sparas i `S.
 - **Omplanering:** är hälsokollen låg över tid (`wellTrend`) föreslår appen först att det missade passet släpps.
 - **Delningslänk:** `src/lib/share-pass.ts` lägger hela passet i länken och kontrollerar allt vid inläsning. Anteckningen följer inte med. Den riktiga appen ska i stället spara en kopia och ge en kort länk.
 - **Extern tränare och påminnelser** är simulerade. Den riktiga appen behöver läsrättigheter per mottagare, möjlighet att återkalla dem och notiser.
+
+### Tavlan på telefon (högst 760 px)
+
+- Menyn ligger längst ner med Idag, Matchcykeln, Mina pass, Utveckling och Mer (Övningar, Hälsa, Profil). Sidans viktigaste knappar (`.acts`) ligger fast ovanför.
+- `phone()` körs efter varje `render()` och fäller ihop långa sidor. Vad som är öppet minns appen i `folds`. Datorns utseende påverkas inte.
+- Paneler öppnas nerifrån med stängknappen längst ner. Rullningen behålls när innehållet ritas om, och meddelanden ligger i `#toast` så att tangentbordet inte stängs.
+- Androids bakåtknapp stänger panelen eller passet (`syncBack`, `popstate`).

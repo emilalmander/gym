@@ -48,7 +48,10 @@ h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
 .t-power{--c:var(--blue);--t:#fff}
 .t-explosive{--c:var(--org);--t:#fff}
 .t-priming{--c:var(--yel);--t:#0e0e10}
-.t-extra{--c:light-dark(#c9ccd6,#454a57)}
+.md.t-strength,.md.t-core,.md.t-mobility,.dayrow .md.t-explosive,.hist .md.t-explosive{padding:0 3px;font-size:12.5px;letter-spacing:-.01em}
+.t-strength{--c:var(--ink);--t:var(--bg)}
+.t-mobility{--c:light-dark(#bfe8d8,#1f5a49)}
+.t-extra,.t-core{--c:light-dark(#c9ccd6,#454a57)}
 .t-match{--c:var(--red);--t:#fff}
 .t-recovery{--c:transparent;--t:var(--mute)}
 .t-rest{--c:transparent;--t:var(--mute)}
@@ -65,6 +68,7 @@ h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
 .poster .big:after{content:"";position:absolute;right:-90px;bottom:-90px;width:260px;height:260px;border:3px solid currentColor;border-radius:50%;opacity:.18}
 .poster .big:before{content:"";position:absolute;right:38px;top:0;bottom:0;width:3px;background:currentColor;opacity:.14}
 .poster .lbl{font:900 clamp(92px,17vw,168px)/.82 Archivo;font-variation-settings:"wdth" 62;letter-spacing:-.02em}
+.poster .lbl.word{font-size:clamp(58px,13vw,112px)}
 .poster .kick{font-weight:700;font-size:14px;opacity:.85}
 .poster .nm{font:800 26px/1.05 Archivo;font-variation-settings:"wdth" 80;text-transform:uppercase}
 .poster .side{padding:20px 22px;display:flex;flex-direction:column;gap:12px}
@@ -315,7 +319,11 @@ const BANK = [
  {key:"rorlighet", name:"Rörlighet och kondition", type:"recovery", dose:"Lugna dagar och uppvärmning.", patterns:["rorlighet","kondition"]}
 ];
 const CATS = [...BANK.map(b => ({key:b.key, name:b.name, md:b.md, type:b.type})), {key:"eget", name:"Eget", type:"extra"}];
-const cat = k => CATS.find(c => c.key === k) || CATS[CATS.length-1];
+const cat = k => cats().find(c => c.key === k) || CATS[CATS.length-1];
+/* Sätts när sparat läge har lästs in. */
+let isAth = () => false;
+const bank = () => isAth() ? BANK.filter(b=>b.key!=="priming").map(b=>({...b, md:null})) : BANK;
+const cats = () => isAth() ? CATS.filter(c=>c.key!=="priming").map(c=>({...c, md:null})) : CATS;
 const inBank = (b, e) => b.exclude?.includes(e.slug) ? false : b.patterns.includes(e.pattern) || !!b.include?.includes(e.slug);
 const fits = (e, eq, lvl) => NEEDS[e.needs] <= NEEDS[eq] && e.level <= lvl;
 const alts = (slug, eq, lvl) => { const e = ex(slug); return e ? EX.filter(n => n.slug !== slug && n.pattern === e.pattern && fits(n, eq, lvl)) : []; };
@@ -329,6 +337,9 @@ const TYPES = {
  extra:{name:"Core och rörlighet", short:"Core", min:"15–20 min", session:true},
  explosive:{name:"Explosivt helkropp", short:"Explosivt", min:"ca 15 min", session:true},
  priming:{name:"Priming", short:"Priming", min:"ca 10 min", session:true},
+ strength:{name:"Styrka", short:"Styrka", min:"40–50 min", session:true},
+ core:{name:"Bål", short:"Bål", min:"15–20 min", session:true},
+ mobility:{name:"Rörlighet", short:"Rörlighet", min:"ca 15 min", session:true},
  rest:{name:"Inget gympass", short:"–", min:null, session:false}
 };
 function describe(t){return ({
@@ -336,6 +347,9 @@ function describe(t){return ({
  recovery:"Återhämtningsdag. Rörlighet, rehab, massage eller lugn cykel.",
  compensation:"Du spelade lite i matchen, så du kan köra ett extra tungt pass idag.",
  heavy:"Tung helkroppsstyrka. Få men tunga set med hög kvalitet.",
+ strength:"Styrka för hela kroppen, med lite fler reps än ett tungt pass.",
+ core:"Stabilitet och styrka i bålen.",
+ mobility:"Lugnt pass för rörlighet och återhämtning. Det räknas inte som belastning.",
  power:"Explosiva lyft och kompletterande styrka. Fart och kvalitet i varje rep.",
  extra:"Kort extrapass för bål och rörlighet. Du ska känna dig piggare efteråt än före.",
  explosive:"Laddade hopp, medicinboll och explosiva helkroppsrörelser. Ingen trötthet.",
@@ -405,6 +419,11 @@ const TPL = {
  extra:{min:15,slots:[{p:["bal"],s:2,r:"8",rir:null,pref:["pallof-press","dead-bug"]},{p:["bal"],s:2,r:"30 s",rir:null,pref:["sidoplanka"]},{p:["rorlighet"],s:2,r:"5",rir:null,pref:["varldens-basta-stretch"]},{p:["rorlighet"],s:2,r:"5",rir:null,pref:["brostrygg-rotation"]}]},
  explosive:{min:15,tip:"Gör gärna passet i anslutning till sista taktiska planträningen före matchen.",slots:[{p:["hopp","snabblyft"],s:3,r:"3",rir:null,pref:["trapbar-hopp","hopp-knaboj-latt","boxhopp"]},{p:["kast"],s:3,r:"4",rir:null,pref:["mb-rotationskast","mb-overhuvud"]},{p:["snabblyft","hopp"],s:2,r:"4",rir:null,pref:["kettlebell-swing","sidohopp-skater"]}]},
  priming:{min:10,tip:"Full fart och full vila. Inga trötta set.",slots:[{p:["snabblyft"],s:3,r:"2",rir:null,pref:["speed-clean","kettlebell-swing"]},{p:["hopp"],s:3,r:"2",rir:null,pref:["boxhopp","upphopp-landning"]},{p:["hopp"],s:2,r:"3",rir:null,pref:["bandassisterade-hopp","sidohopp-skater"]}]},
+ strength:{min:45,slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["knaboj"],s:3,r:"6–8",rir:2,pref:["knaboj-skivstang","goblet-knaboj"]},{p:["hoft"],s:3,r:"6–8",rir:2,pref:["marklyft-trapbar"]},{p:["press"],s:3,r:"6–8",rir:2,ss:"A",pref:["banpress"]},{p:["drag"],s:3,r:"6–8",rir:2,ss:"A",pref:["chins"]}]},
+ /* Vartannat styrkepass i veckan, så att de inte blir likadana. */
+ strengthB:{min:45,slots:[{p:["rorlighet"],s:1,r:"5",rir:null,pref:WARM},{p:["hoft"],s:3,r:"8–10",rir:2,pref:["hip-thrust-skivstang","rumansk-marklyft-hantlar"]},{p:["enben"],s:3,r:"8",rir:2,pref:["bulgarisk-utfallsboj"]},{p:["press"],s:3,r:"8–10",rir:2,ss:"A",pref:["militarpress-hantlar"]},{p:["drag"],s:3,r:"8–10",rir:2,ss:"A",pref:["hantelrodd"]}]},
+ core:{min:18,slots:[{p:["bal"],s:3,r:"8",rir:null,pref:["pallof-press","dead-bug"]},{p:["bal"],s:3,r:"30 s",rir:null,pref:["sidoplanka"]},{p:["bal"],s:2,r:"8",rir:null,pref:["ab-wheel","dead-bug","planka"]},{p:["baksida"],s:2,r:"5",rir:null,pref:["glidande-hamstring-curl"]}]},
+ mobility:{min:15,slots:[{p:["rorlighet"],s:2,r:"5",rir:null,pref:["varldens-basta-stretch"]},{p:["rorlighet"],s:2,r:"5",rir:null,pref:["hoftrotation-9090"]},{p:["rorlighet"],s:2,r:"8",rir:null,pref:["brostrygg-rotation"]},{p:["rorlighet"],s:1,r:"5 min",rir:null,pref:["skumrulle","vadstretch-vagg"]}]},
  rest:{slots:[]}
 };
 const LEVELS = [{key:"beginner",name:"Ny på styrketräning",level:1},{key:"intermediate",name:"Viss erfarenhet",level:2},{key:"experienced",name:"Stor erfarenhet",level:3}];
@@ -423,9 +442,16 @@ const LEN = {
  power:{kort:{keep:[0,1,4],min:14},langt:{more:[{p:["press"],s:2,r:"8",rir:3},CORE],min:32}},
  extra:{kort:{keep:[0,2],min:8},langt:{more:[{p:["axel"],s:2,r:"12",rir:null,pref:["utatrotation-band","ytw"]},{p:["fotled"],s:2,r:"30 s",rir:null,pref:["enbensbalans"]}],min:22}},
  explosive:{kort:{keep:[0,1],min:10},langt:{more:[MOB,CORE],min:22}},
+ strength:{kort:{keep:[0,1,3,4],min:30},langt:{more:[{p:["enben"],s:3,r:"8",rir:2},CORE],min:60}},
+ core:{kort:{keep:[0,1],min:9},langt:{more:[MOB,{p:["ljumske"],s:2,r:"6",rir:null,pref:["copenhagen-kort"]}],min:28}},
+ mobility:{kort:{keep:[0,1],min:7},langt:{more:[{p:["axel"],s:2,r:"30 s",rir:null,pref:["sovarstretch"]},{p:["kondition"],s:1,r:"10 min",rir:null,pref:["promenad-jogg"]}],min:30}},
  priming:{kort:{keep:[0,1],min:7},langt:{more:[MOB,MOB2],min:16}}
 };
-const LEN_TYPES = ["heavy","power","extra","explosive","priming"];
+const lenTypes = () => isAth() ? GP.PASS_TYPES : ["heavy","power","extra","explosive","priming","mobility"];
+/* Rörelser som Atleten vill undvika. */
+const AVOID = {hopp:["Hopp och landningar", e=>["hopp","landning"].includes(e.pattern)||e.slug==="hopp-knaboj-latt"], knaboj:["Knäböj", e=>e.pattern==="knaboj"||/thrusters|squat/.test(e.slug)], utfall:["Utfall och enbensövningar", e=>e.pattern==="enben"||e.slug==="enbensknaboj"],
+ golv:["Marklyft och lyft från golvet", e=>/marklyft|rdl|frivandning|clean|swing/.test(e.slug)], huvud:["Armarna över huvudet", e=>/militarpress|overhuvud|get-up|thrusters|ytw|chins|latsdrag|pullover|high-pull/.test(e.slug)]};
+const avoided = (prof, e) => (prof.avoid||[]).some(k=>AVOID[k][1](e));
 /* En annan övning med samma rörelse och samma sorts belastning, så att passets syfte inte ändras. */
 function varied(base, pool, day, seed, amount){
  const rnd = GP.seededRandom(seed); if(rnd() >= amount) return base;
@@ -438,27 +464,28 @@ const tired = w => w ? [w.sleep<=2, w.energy<=2, w.rec<=2, w.pain>=4].filter(Boo
 function genSession(day, prof, well, tweak){
  const tw = tweak && tweak.type===day.type ? tweak : {}, eq = tw.eq || prof.eq;
  const len = LEN[day.type] ? tw.len || prof.len?.[day.type==="compensation"?"heavy":day.type] || "normal" : "normal", L = LEN[day.type]?.[len];
- const t = TPL[day.type] || TPL.rest, all = t.slots.map((s,i)=>({...s,n:i})), base = L?.keep ? L.keep.map(i=>all[i]) : all, more = (L?.more || []).map((s,i)=>({...s,n:`+${i}`})), slots = [...more.filter(s=>s.first), ...base, ...more.filter(s=>!s.first)], min = L?.min || t.min;
+ const t = TPL[day.type==="strength" && day.nth%2 ? "strengthB" : day.type] || TPL.rest, all = t.slots.map((s,i)=>({...s,n:i})), base = L?.keep ? L.keep.map(i=>all[i]) : all, more = (L?.more || []).map((s,i)=>({...s,n:`+${i}`})), slots = [...more.filter(s=>s.first), ...base, ...more.filter(s=>!s.first)], min = L?.min || t.min;
  const lvl = LEVELS.find(l=>l.key===prof.exp).level, notes = [];
  let f = [1,.75,.5][Math.min(2,tired(well))];
  if(tired(well)>=2) notes.push("Du verkar trött idag. Färre set och fler reps kvar än vanligt.");
  else if(tired(well)===1) notes.push("Lite färre set idag utifrån hur du mår.");
- const gymType = ["heavy","compensation","power","extra"].includes(day.type);
+ const gymType = ["heavy","compensation","power","extra","strength","core"].includes(day.type);
  if(gymType && day.field==="hard"){ f*=.8; notes.push("Tuff planträning idag räknas in: färre set i gymmet."); }
  if(gymType && day.compressed){ f*=.75; notes.push("Täta matcher: mindre volym. Fart och kvalitet går före."); }
  f = Math.max(.5, f);
  const used = new Set(), items = [];
  for(const sl of slots){
-  const pool = EX.filter(e=>sl.p.includes(e.pattern) && fits(e,eq,lvl) && !e.accessory && !used.has(e.slug));
+  const pool = EX.filter(e=>sl.p.includes(e.pattern) && fits(e,eq,lvl) && !avoided(prof,e) && !e.accessory && !used.has(e.slug));
   const std = (sl.pref||[]).map(s=>pool.find(e=>e.slug===s)).find(Boolean) || [...pool].sort((a,b)=>b.level-a.level||a.slug.localeCompare(b.slug))[0];
   if(!std) continue;
-  const pick = varied(std, pool.filter(e=>!all.some(s=>s.n!==sl.n && s.pref?.[0]===e.slug)), day, `${monday(day.date)}|${day.label}|${sl.n}`, GP.VARIATION[prof.vary||"more"].amount);
+  const pick = varied(std, pool.filter(e=>!all.some(s=>s.n!==sl.n && (day.type==="core" ? s.pref?.includes(e.slug) : s.pref?.[0]===e.slug))), day, `${monday(day.date)}|${day.label}${day.nth||""}|${sl.n}`, GP.VARIATION[prof.vary||"more"].amount);
   used.add(pick.slug);
   const reps = pick.unit==="min" ? (sl.r.endsWith("min")?sl.r:"5 min") : pick.unit==="sek" ? (sl.r.endsWith(" s")?sl.r:"30 s") : (/min| s$/.test(sl.r) ? "8" : sl.r);
   items.push({slug:pick.slug, sets:Math.max(1,Math.round(sl.s*f)), reps, rir: sl.rir===null?null:Math.min(5, sl.rir+(tired(well)?1:0)), ss:sl.ss||null});
  }
+ if(t.slots.length && !items.length) notes.push("Inga övningar passar din utrustning och det du vill undvika. Välj en annan passtyp eller utrustning.");
  ["A"].forEach(k=>{const g=items.filter(i=>i.ss===k); if(g.length===1) g[0].ss=null;});
- return {type:day.type, label:day.label, len, eq, minutes: min ? Math.round(min*(f<1?.85:1)) : 0, items, notes, tip:t.tip || (items.length && !["recovery","match"].includes(day.type) ? "Kvalitet före antal: avsluta serien när farten eller tekniken sjunker." : null), factor:f};
+ return {type:day.type, label:day.label, len, eq, minutes: min ? Math.round(min*(f<1?.85:1)) : 0, items, notes, tip:t.tip || (items.length && !["recovery","match","mobility"].includes(day.type) ? "Kvalitet före antal: avsluta serien när farten eller tekniken sjunker." : null), factor:f};
 }
 const dose = it => { const e = ex(it.slug); const a = `${it.sets} × ${it.reps}${e?.perSide?" per sida":""}`; return it.rir==null ? a : `${a} · ${it.rir} reps kvar`; };
 const defaultItem = (slug, k) => { const e = ex(slug); if(e?.unit==="sek") return {slug,sets:3,reps:"30 s",rir:null}; if(e?.unit==="min") return {slug,sets:1,reps:"5 min",rir:null};
@@ -511,7 +538,7 @@ function store(prefix){
 const st = store("gpA:");
 const T = todayYMD();
 /* Position och fokus finns inte längre. Äldre sparade profiler får standardval. */
-function upgradeProf(p){ delete p.pos; delete p.focus; return {goals:[], top:null, vary:"more", len:{}, ...p}; }
+function upgradeProf(p){ delete p.pos; delete p.focus; return {user:"idrottare", goals:[], top:null, vary:"more", len:{}, ...p}; }
 const plan0 = upgradePlan(st.get("plan", null) || seedPlan(T));
 const S = {
  role: st.get("role","spelare"),
@@ -519,6 +546,7 @@ const S = {
  plan: plan0,
  prof: upgradeProf(st.get("prof", {name:"Tove", exp:"intermediate", eq:"gym", shares:true})),
  tweak: st.get("tweak", {}),
+ ath: st.get("ath", null),
  health: st.get("health", null) || seedHealth(T),
  inj: st.get("inj", null) || seedInj(T),
  rehab: st.get("rehab", null) || seedRehab(T),
@@ -530,19 +558,25 @@ const S = {
  sheet: null, bankCat: "styrka", bankQ: "", passTab: "mina", sel: null, rest: null, toast: null
 };
 if(!S.plan.team) S.plan.team = {};
-const save = () => { for(const k of ["role","plan","prof","tweak","health","inj","rehab","hist","mine","coach","active"]) st.set(k, S[k]); };
+const save = () => { for(const k of ["role","plan","prof","tweak","ath","health","inj","rehab","hist","mine","coach","active"]) st.set(k, S[k]); };
 const $ = id => document.getElementById(id);
 const md = (d, big) => `<span class="md t-${d.type}"${big?' style="height:34px;min-width:70px;font-size:18px"':''}>${esc(d.label||"–")}</span>`;
-const planDays = (a,b) => buildPlan(S.plan, a, b);
+isAth = () => S.prof.user==="atlet" && !!S.ath && S.role==="spelare";
+const planDays = (a,b) => isAth() ? athDays(a,b) : buildPlan(S.plan, a, b);
 const dayOf = d => planDays(d,d)[0];
-const loggedOn = d => S.hist.filter(h => h.date === d);
+/* Rörlighet som lagts till för hand räknas inte som dagens pass. */
+const loggedOn = d => S.hist.filter(h => h.date === d && !h.mob);
+const mobDone = d => S.hist.some(h => h.date === d && h.mob);
+const mobStore = () => isAth() ? S.ath.mob : (S.plan.mob ||= {});
+const access = () => isAth() ? S.ath.access : S.plan.access;
 const myShared = () => S.coach.filter(c => c.share.mode==="all" || (c.share.mode==="some" && c.share.members.includes(S.prof.name)));
 
 const TABS_P = [["idag","Idag"],["plan","Matchcykeln"],["pass","Mina pass"],["ovningar","Övningar"],["utveckling","Utveckling"],["halsa","Hälsa"],["lag","Profil"]];
+const TABS_A = TABS_P.map(([k,n])=>[k, k==="plan"?"Kalender":n]);
 const TABS_C = [["laget","Laget"],["lagpass","Lagets pass"],["ovningar","Övningar"]];
 
 function render(){
- const tabs = S.role==="tranare" ? TABS_C : TABS_P;
+ const tabs = S.role==="tranare" ? TABS_C : isAth() ? TABS_A : TABS_P;
  if(!tabs.some(t=>t[0]===S.view)) S.view = tabs[0][0];
  $("tabs").innerHTML = tabs.map(([k,n]) => `<button data-a="go" data-v="${k}" ${S.view===k?'aria-current="page"':''}>${n}</button>`).join("");
  $("r-sp").setAttribute("aria-pressed", S.role==="spelare"); $("r-tr").setAttribute("aria-pressed", S.role==="tranare");
@@ -562,7 +596,7 @@ function renderLayer(){
 function toast(t){ S.toast = t; renderLayer(); clearTimeout(toast.t); toast.t = setTimeout(()=>{S.toast=null; renderLayer();}, 2600); }
 
 /* ---------- IDAG ---------- */
-function sessionFor(d){ return genSession(d, S.prof, d.date===T ? (S.health[T]||null) : null, S.tweak[d.date]); }
+function sessionFor(d){ return genSession(d, isAth() ? {...S.prof, avoid:S.ath.avoid} : S.prof, d.date===T ? (S.health[T]||null) : null, S.tweak[d.date]); }
 function nextSessionDay(){ return planDays(T, add(T,14)).find(d => d.session); }
 const VIEWS = {};
 VIEWS.idag = () => {
@@ -572,6 +606,7 @@ VIEWS.idag = () => {
  let side;
  if(s){
   side = `<div class="pillrow"><span class="pill">${s.minutes} min</span>${d.field?`<span class="pill ball">${BALL} Handboll, ${({light:"lätt",normal:"normal",hard:"tuff"})[d.field]}</span>`:""}${d.compressed?'<span class="pill">Täta matcher</span>':""}</div>
+  ${LEN[d.type]&&!logged.length?`<div class="chips" role="group" aria-label="Passets längd">${Object.entries(LENS).map(([k,n])=>`<button class="chip" data-a="tweak" data-v="len:${k}" aria-pressed="${s.len===k}">${n}</button>`).join("")}</div>`:""}
   <ol>${s.items.map((it,i)=>`<li><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}${it.ss?` · superset ${it.ss}`:""}</span></div></li>`).join("")}</ol>
   ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}
   ${logged.length ? `<p class="done">✓ Du har loggat ${esc(logged[0].title.toLowerCase())} idag.</p>` : ""}
@@ -584,6 +619,7 @@ VIEWS.idag = () => {
   ${nd ? `<div class="box soft"><span class="small" style="color:var(--mute);font-size:13px">Nästa gympass</span><div style="display:flex;gap:10px;align-items:center;margin-top:6px">${md(nd)}<b>${esc(WDL[wdIdx(nd.date)])} · ${esc(TYPES[nd.type].name)}</b></div></div>` : ""}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn" data-a="go" data-v="pass">Kör ett eget pass</button></div>`;
  }
+ if(isAth()) return athToday(d, side, greet);
  const last = S.plan.matches.filter(m=>m.date<=T).sort((a,b)=>a.date<b.date?1:-1)[0];
  const ups = S.plan.matches.filter(m=>m.date>T).sort((a,b)=>a.date<b.date?-1:1);
  const from = last && diff(last.date,T)<=1 ? last.date : add(T,-1);
@@ -596,6 +632,7 @@ VIEWS.idag = () => {
    <div><div class="lbl">${esc(d.label || "–")}</div><div class="nm">${esc(TYPES[d.type].name)}</div></div></div>
   <div class="side">${side}</div>
  </section>
+ ${mobToday()}
  ${rehabBlock()}
  ${injNudge()}
  ${healthBlock()}
@@ -604,13 +641,14 @@ VIEWS.idag = () => {
  <div class="cycle compact">${cyc.map(dayRow).join("")}</div>
  <p style="margin-top:12px"><button class="link" data-a="go" data-v="plan">Hela kalendern och fler matcher</button></p>`;
 };
-const SHORT = {match:"Uppvärmningen är träning.", recovery:"Rörlighet, rehab eller lugn cykel.", compensation:"Extra tungt när du spelat lite.", heavy:"Få men tunga set, helkropp.", power:"Snabba lyft och hopp.", extra:"Kort pass för bål och rörlighet.", explosive:"Hopp och kast, ingen trötthet.", priming:"Låg volym, väck kroppen.", rest:"Ingen gymträning."};
+const SHORT = {match:"Uppvärmningen är träning.", recovery:"Rörlighet, rehab eller lugn cykel.", compensation:"Extra tungt när du spelat lite.", heavy:"Få men tunga set, helkropp.", power:"Snabba lyft och hopp.", extra:"Kort pass för bål och rörlighet.", explosive:"Hopp och kast, ingen trötthet.", strength:"Hela kroppen, 6–10 reps.", core:"Stabil och stark mitt.", mobility:"Lugnt pass för rörlighet.", priming:"Låg volym, väck kroppen.", rest:"Ingen gymträning."};
 function dayRow(d){
  const lg = loggedOn(d.date), past = d.date < T;
  const marks = [d.match ? `<span class="opp">mot ${esc(d.match.opponent)}</span>` : "",
   ballOn(d) ? `<span class="ballm">${BALL} Handboll${d.field==="hard"?", tuff":d.field==="light"?", lätt":""}</span>` : "",
-  !d.gym && !d.match && !past ? `<span class="nogym">Inget gym</span>` : "",
-  past && d.session && !lg.length && d.date>=(nowCycle().prev||T) ? `<span class="nogym">Inte loggat</span>` : "",
+  !d.gym && !d.match && !past ? `<span class="nogym">${isAth()?"Kan inte träna":"Inget gym"}</span>` : "",
+  past && d.session && !lg.length && (isAth() || d.date>=(nowCycle().prev||T)) ? `<span class="nogym">Inte loggat</span>` : "",
+  mobStore()[d.date] ? `<span class="nogym">+ Rörlighet${mobDone(d.date)?" ✓":""}</span>` : "",
   lg.length ? `<span class="done">✓ Loggat</span>` : ""].filter(Boolean).join("");
  const right = d.session && !past && !lg.length ? (TYPES[d.type].min||"") : "";
  return `<button class="dayrow${d.match?" match":""}" data-a="day" data-v="${d.date}" ${d.date===T?'aria-current="date"':''}>
@@ -620,9 +658,155 @@ function dayRow(d){
   <span class="r">${right}</span></button>`;
 }
 
+/* ---------- ATLET: veckan utan matcher (src/lib/athlete-week.ts) ---------- */
+const passOf = h => ({heavy:"strength",compensation:"strength",strength:"strength",power:"power",explosive:"explosive",extra:"core",core:"core",mobility:"mobility",recovery:"mobility"})[h.type] || null;
+const weekDates = m => range(m, add(m,6));
+const athStart = () => loggedOn(T).length ? add(T,1) : T;
+const canTrain = (ath,d) => GP.isGymAvailable(ath.access, d);
+const fewEx = (ath,prof,t) => genSession({type:t,label:"",date:T,nth:0}, {...prof,len:{},avoid:ath.avoid}).items.length<2;
+const athGoal = (ath,prof) => ({without:GP.PASS_TYPES.filter(t=>fewEx(ath,prof,t)), goals:prof.goals, top:prof.top, focus:ath.focus, main:ath.main});
+/* Gjorda pass per dag sedan Atlet började. */
+function athDone(ath, a, b){ const o = {}; for(const h of S.hist) if(!h.mob && h.date>=a && h.date<=b && h.date>=ath.from && passOf(h)) o[h.date] = passOf(h); return o; }
+function athPrior(ath, prof, m){
+ const st = athStart(), prev = add(m,-7), before = m>monday(T) ? athWeek(ath,prof,prev).days : athDone(ath,prev,add(m,-1));
+ return {...before, ...athDone(ath, m, add(st,-1))};
+}
+const openDays = (ath,m) => { const st = athStart(); return weekDates(m).filter(d=>d>=st && canTrain(ath,d)); };
+/* Appens förslag för en vecka. count = eget antal bara den veckan. */
+function athSuggest(ath, prof, m, count){
+ const days = openDays(ath,m), done = Object.values(athDone(ath, m, add(athStart(),-1)));
+ const n = count!=null ? Math.max(0,count-done.length) : GP.remainingCount(ath.n, done.length, days.length, weekDates(m).filter(d=>canTrain(ath,d)).length);
+ return GP.suggestWeek(days, n, athGoal(ath,prof), athPrior(ath,prof,m), done);
+}
+const weekCache = {};
+function athWeek(ath, prof, m){
+ const own = ath.weeks[m]; if(own) return {days:own.days, ok:true};
+ if(m<monday(T)) return {days:athDone(ath,m,add(m,6)), ok:false};
+ const key = JSON.stringify([ath, prof.goals, prof.top, prof.exp, prof.eq, S.hist.length, T]); if(weekCache.key!==key){ weekCache.key = key; weekCache.w = {}; }
+ return weekCache.w[m] ||= {days:{...athDone(ath,m,add(athStart(),-1)), ...(athSuggest(ath,prof,m).options[0]?.days||{})}, ok:false};
+}
+function athDays(a, b){
+ return range(a,b).map(date=>{
+  const m = monday(date), w = athWeek(S.ath,S.prof,m), type = w.days[date];
+  const nth = type==="strength" ? weekDates(m).filter(d=>d<date && w.days[d]==="strength").length : 0;
+  return {date, label:type?TYPES[type].short:date<S.ath.from?"":"Vila", type:type||(date<S.ath.from?"rest":"recovery"), session:!!type, nth, ok:w.ok, match:null, next:null, dNext:null, field:null, teamBall:false, compressed:false, gym:canTrain(S.ath,date)};
+ });
+}
+const isMissed = d => d.ok && d.session && d.date<T && monday(d.date)===monday(T) && !loggedOn(d.date).length && !S.ath.weeks[monday(T)].skip?.[d.date];
+function missedBox(d){
+ return `<div class="box soft" style="margin:14px 0"><b>${esc(TYPES[d.type].name)} i ${esc(WDL[wdIdx(d.date)].toLowerCase())}s är inte loggat</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Du behöver inte ta igen det. Vill du kan appen föreslå en ny plan för resten av veckan.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="athReplan" data-v="${d.date}">Planera om veckan</button><button class="btn sm ghost" data-a="athSkip" data-v="${d.date}">Räkna som missat</button></div></div>`;
+}
+function mobToday(){
+ if(!mobStore()[T] || mobDone(T)) return "";
+ return `<div class="box soft" style="margin-top:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Rörlighet</b><span style="display:block;color:var(--mute);font-size:14px">Du har lagt till rörlighet idag.</span></span><button class="btn sm" data-a="startMob" data-v="${T}">Starta rörlighet</button></div>`;
+}
+function mobField(d){
+ if(d.match || d.date<T || d.type==="mobility") return "";
+ const on = mobStore()[d.date];
+ return `<div class="field"><span class="l">Rörlighet</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm ghost" data-a="mob" data-v="${d.date}">${on?"Ta bort rörlighet":"+ Lägg till rörlighet"}</button>${on&&d.date===T&&!mobDone(T)?`<button class="btn sm" data-a="startMob" data-v="${d.date}">Starta rörlighet</button>`:""}</div>
+ <p class="sample" style="margin:0">${d.session?"Ett lugnt pass utöver dagens pass.":"Passar bra på en vilodag."} Räknas inte in i veckans antal.</p></div>`;
+}
+function athDayFields(d){
+ const past = d.date<athStart();
+ return `${isMissed(d)?missedBox(d):""}${d.date<T?"":gymField(d.date)}${past?"":`<div class="field"><div><button class="btn sm ghost" data-a="aweek" data-v="${monday(d.date)}:${d.date}">${d.session?"Byt pass den här dagen":"Lägg till pass den här dagen"}</button></div></div>`}${mobField(d)}`;
+}
+function weekStatus(m){
+ const w = athWeek(S.ath,S.prof,m), n = Object.keys(w.days).length;
+ return `<div class="cyc-ok"><span><b>${w.ok?"Godkänd":"Förslag"}</b> för ${m===monday(T)?"den här veckan":"nästa vecka"}, ${n} pass</span><span style="display:flex;gap:8px">${w.ok?"":`<button class="btn sm pri" data-a="athOk" data-v="${m}">Godkänn</button>`}<button class="btn sm ghost" data-a="aweek" data-v="${m}">Ändra</button></span></div>`;
+}
+function athToday(d, side, greet){
+ const m = monday(T), days = athDays(m, add(m,6)), miss = S.ath.missed==="ask" ? days.filter(isMissed) : [], left = days.filter(x=>x.session && x.date>=T && !loggedOn(x.date).length).length;
+ return `<p class="lead" style="margin-bottom:10px">${greet}, ${esc(S.prof.name)}. ${left ? `${left} pass kvar den här veckan.` : "Inga fler pass den här veckan."}</p>
+ <section class="poster t-${d.type}" aria-label="Dagens pass">
+  <div class="big"><div class="kick">${esc(WDL[wdIdx(T)])} ${esc(fmt(T,{day:"numeric",month:"long"}))}</div>
+   <div><div class="lbl ${d.session?"word":""}">${esc(d.label || "–")}</div>${d.session?"":`<div class="nm">${esc(TYPES[d.type].name)}</div>`}</div></div>
+  <div class="side">${side}</div>
+ </section>
+ ${mobToday()}
+ ${miss.length?missedBox(miss.at(-1)):""}
+ ${T>=S.ath.review?`<div class="box soft" style="margin-top:14px"><b>Stämmer målen fortfarande?</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Det har gått sju veckor sedan du valde dem.</p><div style="display:flex;gap:8px"><button class="btn sm" data-a="go" data-v="lag">Se över målen</button><button class="btn sm ghost" data-a="athReviewed">De stämmer</button></div></div>`:""}
+ ${rehabBlock()}
+ ${injNudge()}
+ ${healthBlock()}
+ <h2>Veckan</h2>
+ ${weekStatus(m)}
+ <div class="cycle compact">${days.map(dayRow).join("")}</div>
+ <p style="margin-top:12px"><button class="link" data-a="go" data-v="plan">Hela kalendern</button></p>`;
+}
+function athCalendar(){
+ const m0 = monday(T), h = [-1,0,1,2].map(i=>{ const m = add(m0,7*i), w = athWeek(S.ath,S.prof,m), days = athDays(m,add(m,6));
+  if(i<0 && m<monday(S.ath.from)) return "";
+  return `<div class="weekhead" style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span>${weekName(m)}</span>${i>=0?`<span style="display:flex;gap:12px;font-size:14px;text-transform:none;letter-spacing:0"><span>${w.ok?"Godkänd":"Förslag"}</span><button class="link" style="font-size:14px" data-a="aweek" data-v="${m}" aria-label="Ändra ${esc(weekName(m).toLowerCase())}">${Object.keys(w.days).length} pass · Ändra</button></span>`:""}</div>${days.map(dayRow).join("")}`; });
+ return `<h1>Kalender</h1><p class="lead">Appen föreslår veckan utifrån dina mål och dagar. Inget är bestämt förrän du har godkänt det.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-a="gymSheet">Dagar jag inte kan träna</button></div>
+ <div style="margin-top:14px">${h.join("")}</div>`;
+}
+function athBars(){
+ const n = GP.PASS_TYPES.map(t=>({t, n:S.hist.filter(h=>passOf(h)===t).length})), mx = Math.max(1,...n.map(x=>x.n));
+ return n.map(x=>`<div class="bar"><span class="md t-${x.t}" style="font-size:12px">${TYPES[x.t].short}</span><i style="width:${x.n/mx*100}%;--c:var(--ink)"></i><em>${x.n}</em></div>`).join("");
+}
+/* Samma frågor i introduktionen och i profilen. d = atletens uppgifter, a = åtgärdens förled. */
+const chipRow = (act, list, on) => `<div class="chips">${list.map(([k,n])=>`<button class="chip" data-a="${act}" data-v="${k}" aria-pressed="${on(String(k))}">${n}</button>`).join("")}</div>`;
+const qFocus = d => `<div class="field"><span class="l">Vad vill du lägga extra tid på? <small style="color:var(--mute);font-weight:500">välj ett eller flera</small></span>${chipRow("aFocus", GP.PASS_TYPES.map(t=>[t,TYPES[t].name]), k=>d.focus.includes(k))}</div>
+ ${d.focus.length>1?`<div class="field"><span class="l">Vad väger tyngst?</span>${chipRow("aMain", d.focus.map(t=>[t,TYPES[t].name]), k=>d.main===k)}</div>`:""}`;
+const qCount = d => `<div class="field"><span class="l">Normalt antal pass per vecka</span>${chipRow("aN", [1,2,3,4,5,6].map(n=>[n,n]), k=>d.n===+k)}</div>`;
+const qAvoid = d => `<div class="field"><span class="l">Rörelser du vill undvika <small style="color:var(--mute);font-weight:500">frivilligt</small></span>${chipRow("aAvoid", Object.entries(AVOID).map(([k,[n]])=>[k,n]), k=>d.avoid.includes(k))}<p class="sample" style="margin:0">Appen väljer inte övningar med de här rörelserna.</p></div>
+ <div class="field"><label for="alim">Skador eller annat att tänka på <small style="color:var(--mute);font-weight:500">frivilligt</small></label><textarea class="in" id="alim" data-i="ath.limits" maxlength="500">${esc(d.limits)}</textarea><p class="sample" style="margin:0">Det här är en anteckning till dig själv. Appen gör ingen medicinsk bedömning och ändrar inte passen efter texten.</p></div>`;
+function athProfile(){
+ const d = S.ath;
+ return `${qFocus(d)}${qCount(d)}<p class="sample" style="margin:-6px 0 14px">Ändringar gäller veckor som du inte har godkänt än. En enstaka vecka ändrar du i kalendern.</p>
+  <div class="field"><span class="l">Dagar du kan träna</span><p style="margin:0">${closedText()} <button class="link" data-a="gymSheet">Ändra</button></p></div>
+  ${qAvoid(d)}
+  <div class="field"><span class="l">När ett pass blir missat</span>${chipRow("aMissed", [["ask","Fråga om jag vill planera om"],["skip","Räkna det som missat"]], k=>d.missed===k)}</div>
+  <p class="sample" style="margin:-6px 0 14px">Appen frågar om målen fortfarande stämmer omkring ${esc(fmt(d.review,{day:"numeric",month:"long"}))}.</p>`;
+}
+const INTRO = [
+ ["Vad vill du uppnå?", "Välj det som är viktigt för dig på längre sikt. Appen frågar igen om ungefär sju veckor.", d=>`<div class="field"><div class="chips">${Object.entries(GOALS).map(([k,n])=>`<button class="chip" data-a="iGoal" data-v="${k}" aria-pressed="${d.goals.includes(k)}">${n}</button>`).join("")}</div></div>${d.goals.length>1?`<div class="field"><span class="l">Vilket är viktigast?</span>${chipRow("iTop", d.goals.map(k=>[k,GOALS[k]]), k=>d.top===k)}</div>`:""}`],
+ ["Finns det något du vill träna mer av?", "Veckan blir ändå blandad. Hoppa över om du vill att appen väljer.", qFocus],
+ ["Vad har du att utgå från?", "Det avgör vilka övningar du får.", d=>`<div class="field"><span class="l">Träningserfarenhet</span>${chipRow("iExp", LEVELS.map(l=>[l.key,l.name]), k=>d.exp===k)}</div><div class="field"><span class="l">Tillgänglig utrustning</span>${chipRow("iEq", Object.entries(NEEDS_NAME), k=>d.eq===k)}</div>`],
+ ["Hur ser din vecka ut?", "En enstaka vecka går alltid att ändra.", d=>`${qCount(d)}<div class="field"><span class="l">Dagar du kan träna</span>${chipRow("iDay", WDL.map((n,i)=>[i,n]), k=>!wdRule(d.access,+k))}</div>`],
+ ["Är det något att ta hänsyn till?", "", qAvoid]
+];
+function introSheet(){
+ const {step, d} = S.sheet, [q, t, f] = INTRO[step], days = WDL.filter((_,i)=>!wdRule(d.access,i)).length;
+ const stop = step===0 && !d.goals.length ? "Välj minst ett mål." : step===3 && days<d.n ? `Du har valt ${d.n} pass men bara ${days} ${days===1?"dag":"dagar"}.` : "";
+ return `<button class="x" data-a="close">Avbryt</button><p class="sample" style="margin:16px 0 0">Fråga ${step+1} av ${INTRO.length}</p><h3 style="margin-top:4px">${q}</h3>${t?`<p style="margin:0 0 16px;color:var(--mute)">${t}</p>`:""}${f(d)}
+ ${stop?`<p class="sample" style="margin:0 0 10px">${stop}</p>`:""}
+ <div style="display:grid;gap:8px"><button class="btn pri" data-a="iNext" ${stop?"disabled":""}>${step===INTRO.length-1?"Visa mitt förslag":"Nästa"}</button>${step?`<button class="btn ghost" data-a="iBack">Tillbaka</button>`:""}</div>`;
+}
+/* Veckan: granska, justera och godkänn. Används för introduktionen, kalendern och omplanering. */
+const sheetAth = () => S.sheet.ath || S.ath;
+const sheetProf = () => S.sheet.prof || S.prof;
+function weekWarn(days, m, prior){
+ const at = d => days[d] || prior[d];
+ for(const d of weekDates(m)){ if(d<T) continue; const b = at(add(d,-1)), n = WDL[wdIdx(d)].toLowerCase();
+  if(days[d]==="strength" && b==="strength") return `Styrka två dagar i rad, ${n} är den andra. Det ger kort återhämtning.`;
+  if(days[d]==="explosive" && b==="strength") return `Explosivt på ${n}, dagen efter styrka. Benen kan vara trötta då.`; }
+ return "";
+}
+function weekSheet(){
+ const sh = S.sheet, ath = sheetAth(), prof = sheetProf(), st = athStart(), types = Object.values(sh.days), pick = GP.PASS_TYPES.map(t=>[t, Object.entries(sh.days).filter(([d,x])=>d>=st && x===t).length]);
+ const was = sh.intro ? {} : athWeek(ath,prof,sh.m).days, warn = weekWarn(sh.days, sh.m, athPrior(ath,prof,sh.m));
+ const left = sh.left?.length ? `${sh.left.map(t=>TYPES[t].name).join(" och ")} fick inte plats utan att vilan blir för kort.` : "";
+ return `<button class="x" data-a="${sh.intro?"iBackWeek":"close"}">${sh.intro?"Tillbaka":"Avbryt"}</button><h3>${sh.intro?"Mitt förslag till dig":sh.replan?"Resten av veckan":weekName(sh.m)}</h3>
+ ${sh.intro?`<div class="box soft" style="margin-bottom:12px"><b>Det här har du sagt</b><p style="margin:4px 0 10px;font-size:14px">${esc([`Mål: ${GOALS[prof.top].toLowerCase()}${prof.goals.length>1?" (viktigast)":""}`, ath.focus.length?`mer av ${ath.focus.map(t=>TYPES[t].name.toLowerCase()).join(", ")}`:"", `${ath.n} pass i veckan`, NEEDS_NAME[prof.eq].toLowerCase(), ath.avoid.length?`undvik ${ath.avoid.map(k=>AVOID[k][0].toLowerCase()).join(", ")}`:""].filter(Boolean).join(", "))}.</p>
+  <b>Det här föreslår appen</b><p style="margin:4px 0 0;font-size:14px">${esc(mixText(types))} ${weekDates(sh.m)[0]<T?"Veckan har redan börjat, så det blir färre pass den här gången. ":""}Styrka ligger aldrig två dagar i rad.</p></div>`:""}
+ ${sh.replan?`<p style="margin:0 0 12px;color:var(--mute)">Det missade passet är inlagt igen. Övriga pass ligger kvar så långt det går.</p>`:""}
+ ${!sh.intro&&!sh.replan?`<div class="field"><span class="l">Antal pass, bara den här veckan</span>${chipRow("wN", [["","Som vanligt"],...[1,2,3,4,5,6].map(n=>[n,n])], k=>sh.pick?false:k===String(sh.n??""))}</div>
+ <details class="field" ${sh.pickOpen?"open":""}><summary>Välj passen själv</summary><p class="sample" style="margin:6px 0">Appen föreslår dagar för passen du väljer.</p>${pick.map(([t,n])=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--hair)"><span style="font-weight:600">${TYPES[t].name}</span><span class="step"><button data-a="wPick" data-v="${t}:-1" aria-label="Färre ${TYPES[t].name}" ${n?"":"disabled"}>−</button><b>${n}</b><button data-a="wPick" data-v="${t}:1" aria-label="Fler ${TYPES[t].name}">+</button></span></div>`).join("")}</details>`:""}
+ ${left?`<div class="note" style="margin-bottom:12px">${esc(left)}</div>`:""}${warn?`<div class="note" style="margin-bottom:12px">${esc(warn)}</div>`:""}
+ <div class="cycle compact">${weekDates(sh.m).map(d=>{ const t = sh.days[d], ok = d>=st, b = was[d], can = canTrain(ath,d), y = t||"recovery";
+  return `<button class="dayrow" ${ok?`data-a="wDay" data-v="${d}" aria-expanded="${sh.edit===d}"`:"disabled"}><span class="d">${esc(WD[wdIdx(d)])} ${esc(fmt(d,{day:"numeric"}))}<span>${d===T?"Idag":esc(fmt(d,{month:"short"}))}</span></span><span class="md t-${y}">${t?TYPES[t].short:ok||d>=ath.from?"Vila":"–"}</span>
+  <span class="w"><b>${t?esc(TYPES[t].min||""):""}</b><span class="mk">${!sh.intro&&ok&&b!==t?`<span class="chg">Var ${b?TYPES[b].name.toLowerCase():"vila"}</span>`:""}${can?"":`<span class="nogym">Kan inte träna</span>`}</span></span><span class="r">${ok?"Ändra":""}</span></button>${sh.edit===d?`<div style="padding:10px 4px 14px">${chipRow("wSet", [...GP.PASS_TYPES.map(x=>[`${d}:${x}`,TYPES[x].name]),[`${d}:`,"Vila"]], k=>k===`${d}:${t||""}`)}</div>`:""}`; }).join("")}</div>
+ <div style="display:grid;gap:8px;margin-top:18px"><button class="btn pri" data-a="wOk">Godkänn</button>${sh.opts.length>1?`<button class="btn" data-a="wNext">Annat förslag</button>`:""}</div>`;
+}
+const mixText = types => { const c = GP.PASS_TYPES.map(t=>[TYPES[t].name.toLowerCase(), types.filter(x=>x===t).length]).filter(([,n])=>n).map(([x,n])=>`${n} ${x}`); return c.length ? `Veckan får ${c.length>1?c.slice(0,-1).join(", ")+" och ":""}${c.at(-1)}.` : "Inga fler pass den här veckan."; };
+
 /* ---------- MATCHCYKELN (kalender) ---------- */
 const weekName = m => m===monday(T)?"Den här veckan":m===add(monday(T),7)?"Nästa vecka":m<monday(T)?"Förra veckan":"Vecka från "+esc(fmt(m));
 VIEWS.plan = () => {
+ if(isAth()) return athCalendar();
  const a = monday(T), days = planDays(add(a,-7), add(a,27));
  let h = "", wk = "";
  for(const d of days){
@@ -666,10 +850,10 @@ function bankList(pick){
  if(!q && b.groups) return b.groups.map(g=>{const xs=items.filter(e=>g.patterns.includes(e.pattern)); return xs.length?`<div class="grp">${g.name}</div>${xs.map(row).join("")}`:"";}).join("");
  return items.map(row).join("");
 }
-function bankIdx(){ return BANK.map(b=>`<button data-a="bankCat" data-v="${b.key}" aria-pressed="${S.bankCat===b.key && !S.bankQ}"><span>${b.md?`<span class="md t-${b.type}" style="min-width:46px;height:22px;font-size:12px;margin-right:8px">${b.md}</span>`:""}${b.name}</span><small style="color:var(--mute)">${EX.filter(e=>inBank(b,e)).length}</small></button>`).join(""); }
+function bankIdx(){ return bank().map(b=>`<button data-a="bankCat" data-v="${b.key}" aria-pressed="${S.bankCat===b.key && !S.bankQ}"><span>${b.md?`<span class="md t-${b.type}" style="min-width:46px;height:22px;font-size:12px;margin-right:8px">${b.md}</span>`:""}${b.name}</span><small style="color:var(--mute)">${EX.filter(e=>inBank(b,e)).length}</small></button>`).join(""); }
 VIEWS.ovningar = () => {
  const b = BANK.find(x=>x.key===S.bankCat);
- return `<h1>Övningar</h1><p class="lead">Banken är sorterad efter passtyp, så du ser vad som passar MD+1, MD+2, MD-2 och MD-1.</p>
+ return `<h1>Övningar</h1><p class="lead">${isAth()?"Banken är sorterad efter passtyp.":"Banken är sorterad efter passtyp, så du ser vad som passar MD+1, MD+2, MD-2 och MD-1."}</p>
  <div class="field" style="max-width:420px"><input class="in" id="bq" data-i="bankQ" placeholder="Sök övning" value="${esc(S.bankQ)}" aria-label="Sök övning"></div>
  <div class="bank"><div class="idx">${bankIdx()}</div><div id="banklist"><p style="margin:0 0 6px;color:var(--mute)">${S.bankQ?"Sökresultat":esc(b.dose)}</p>${bankList(false)}</div></div>`;
 };
@@ -690,8 +874,8 @@ VIEWS.utveckling = () => {
  <h2>Knäböj med skivstång <small>bästa set per vecka</small></h2>
  <div class="fig" id="fig" data-pts='${esc(JSON.stringify(sq))}'><svg id="chart" role="img" aria-label="Graf över bästa set i knäböj"></svg></div>
  <div class="grid2"><div><h2>Pass per vecka</h2><div class="bars">${wk.map(w=>`<div class="bar"><span>${esc(fmt(w.m))}</span><i style="width:${w.n/mxw*100}%;--c:var(--blue)"></i><em>${w.n}</em></div>`).join("")}</div></div>
- <div><h2>Pass per MD-dag</h2><div class="bars">${per.map(p=>`<div class="bar"><span class="md t-${ty[p.l]}">${p.l}</span><i style="width:${p.n/mx*100}%;--c:var(--ink)"></i><em>${p.n}</em></div>`).join("")}</div>
- <h2>Senaste pass</h2>${S.hist.slice(-5).reverse().map(h=>`<div class="it hist"><span class="md t-${h.type}">${esc(h.label)}</span><div><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10</span></div><span></span></div>`).join("")}</div></div>
+ <div><h2>${isAth()?"Pass per passtyp":"Pass per MD-dag"}</h2><div class="bars">${isAth()?athBars():per.map(p=>`<div class="bar"><span class="md t-${ty[p.l]}">${p.l}</span><i style="width:${p.n/mx*100}%;--c:var(--ink)"></i><em>${p.n}</em></div>`).join("")}</div>
+ <h2>Senaste pass</h2>${S.hist.slice(-5).reverse().map(h=>`<div class="it hist"><span class="md t-${h.type}">${esc(isAth()&&passOf(h)?TYPES[passOf(h)].short:h.label)}</span><div><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10</span></div><span></span></div>`).join("")}</div></div>
  <p class="sample">Historiken är exempeldata för demon. Dina egna loggade pass läggs till här.</p>`;
 };
 function drawChart(){
@@ -713,33 +897,33 @@ function drawChart(){
 
 /* ---------- PROFIL ---------- */
 const normalNow = () => GP.normalAt(S.plan.amount, now().start);
-const closedText = () => { const c = WDL.filter((_,i)=>wdRule(S.plan.access,i)).map(n=>n.toLowerCase()+"ar"); return c.length ? `Alla dagar utom ${c.length>1?c.slice(0,-1).join(", ")+" och ":""}${c.at(-1)}.` : "Alla dagar."; };
+const closedText = () => { const c = WDL.filter((_,i)=>wdRule(access(),i)).map(n=>n.toLowerCase()+"ar"); return c.length ? `Alla dagar utom ${c.length>1?c.slice(0,-1).join(", ")+" och ":""}${c.at(-1)}.` : "Alla dagar."; };
 VIEWS.lag = () => {
  const p = S.prof;
- return `<h1>Profil</h1><p class="lead">Det som gäller över tid. Ändringar för en enstaka dag gör du på dagen i matchcykeln.</p>
+ return `<h1>Profil</h1><p class="lead">Det som gäller över tid. Ändringar för en enstaka dag gör du på dagen i ${isAth()?"kalendern":"matchcykeln"}.</p>
  <div class="grid2"><div class="box">
   <div class="field"><label for="pn">Namn</label><input class="in" id="pn" data-i="prof.name" value="${esc(p.name)}" placeholder="Förnamn eller smeknamn"></div>
-  <div class="field"><span class="l">Jag tränar som</span><div class="chips"><button class="chip" aria-pressed="true">Idrottare</button><button class="chip" disabled style="opacity:.5">Atlet, kommer senare</button></div><p class="sample" style="margin:0">Idrottare planerar efter matcher.</p></div>
+  <div class="field"><span class="l">Jag tränar som</span><div class="chips"><button class="chip" data-a="user" data-v="idrottare" aria-pressed="${!isAth()}">Idrottare</button><button class="chip" data-a="user" data-v="atlet" aria-pressed="${isAth()}">Atlet</button></div><p class="sample" style="margin:0">Idrottare planerar efter matcher. Atlet planerar vecka för vecka, utan matcher. Du kan byta utan att något försvinner.</p></div>
   <div class="field"><span class="l">Träningserfarenhet</span><div class="chips">${LEVELS.map(l=>`<button class="chip" data-a="prof" data-v="exp:${l.key}" aria-pressed="${p.exp===l.key}">${l.name}</button>`).join("")}</div><p class="sample" style="margin:0">Styr hur svåra övningar appen väljer.</p></div>
   <div class="field"><span class="l">Tillgänglig utrustning</span><div class="chips">${Object.entries(NEEDS_NAME).map(([k,n])=>`<button class="chip" data-a="prof" data-v="eq:${k}" aria-pressed="${p.eq===k}">${n}</button>`).join("")}</div></div>
   <div class="field"><span class="l">Utvecklingsmål <small style="color:var(--mute);font-weight:500">välj ett eller flera</small></span><div class="chips">${Object.entries(GOALS).map(([k,n])=>`<button class="chip" data-a="goal" data-v="${k}" aria-pressed="${p.goals.includes(k)}">${n}</button>`).join("")}</div></div>
   ${p.goals.length>1?`<div class="field"><span class="l">Viktigast av dem</span><div class="chips">${p.goals.map(k=>`<button class="chip" data-a="prof" data-v="top:${k}" aria-pressed="${p.top===k}">${GOALS[k]}</button>`).join("")}</div></div>`:""}
-  ${p.goals.length?`<p class="sample" style="margin:-6px 0 14px">${GOAL_FIRST[p.top]?"Det viktigaste målet avgör vilka extrapass du behåller när alla pass inte ryms i veckan.":"Målet sparas, men ändrar inte vilka pass du får."}</p>`:""}
+  ${isAth() ? athProfile() : `${p.goals.length?`<p class="sample" style="margin:-6px 0 14px">${GOAL_FIRST[p.top]?"Det viktigaste målet avgör vilka extrapass du behåller när alla pass inte ryms i veckan.":"Målet sparas, men ändrar inte vilka pass du får."}</p>`:""}
   <div class="field"><span class="l">Normalt antal gympass per vecka</span><div class="chips">${[null,1,2,3,4,5,6].map(n=>`<button class="chip" data-a="amount" data-v="${n??""}" aria-pressed="${normalNow().n===n}">${n??"Som matchcykeln"}</button>`).join("")}</div><p class="sample" style="margin:0">${normalNow().n===null?"Du får så många pass som matchcykeln ger.":`Högst ${normalNow().n} pass i veckan. När matcherna ligger tätt kan det bli färre.`} En enstaka vecka ändrar du i matchcykeln.</p></div>
-  <div class="field"><span class="l">Dagar du kan träna</span><p style="margin:0">${closedText()} <button class="link" data-a="gymSheet">Ändra</button></p></div>
-  <div class="field"><span class="l">Hur mycket vill du att övningarna ska varieras mellan träningsveckorna?</span><div class="chips">${Object.entries(VARY).map(([k,[n]])=>`<button class="chip" data-a="prof" data-v="vary:${k}" aria-pressed="${p.vary===k}">${n}</button>`).join("")}</div><p class="sample" style="margin:0">${VARY[p.vary][1]} Passets syfte och matchcykeln ändras inte.</p></div>
-  <details class="field" data-d="len" ${S.lenOpen?"open":""}><summary>Passlängd: ${LEN_TYPES.every(t=>(p.len[t]||"normal")==="normal")?"normal för alla pass":"egna val"}</summary>
-   ${LEN_TYPES.map(t=>`<div class="field" style="margin:10px 0 0"><span class="l">${esc(TYPES[t].name)}</span><div class="chips">${Object.entries(LENS).map(([k,n])=>`<button class="chip" data-a="profLen" data-v="${t}:${k}" aria-pressed="${(p.len[t]||"normal")===k}">${n}</button>`).join("")}</div></div>`).join("")}
+  <div class="field"><span class="l">Dagar du kan träna</span><p style="margin:0">${closedText()} <button class="link" data-a="gymSheet">Ändra</button></p></div>`}
+  <div class="field"><span class="l">Hur mycket vill du att övningarna ska varieras mellan träningsveckorna?</span><div class="chips">${Object.entries(VARY).map(([k,[n]])=>`<button class="chip" data-a="prof" data-v="vary:${k}" aria-pressed="${p.vary===k}">${n}</button>`).join("")}</div><p class="sample" style="margin:0">${VARY[p.vary][1]} Passets syfte${isAth()?"":" och matchcykeln"} ändras inte.</p></div>
+  <details class="field" data-d="len" ${S.lenOpen?"open":""}><summary>Passlängd: ${lenTypes().every(t=>(p.len[t]||"normal")==="normal")?"normal för alla pass":"egna val"}</summary>
+   ${lenTypes().map(t=>`<div class="field" style="margin:10px 0 0"><span class="l">${esc(TYPES[t].name)}</span><div class="chips">${Object.entries(LENS).map(([k,n])=>`<button class="chip" data-a="profLen" data-v="${t}:${k}" aria-pressed="${(p.len[t]||"normal")===k}">${n}</button>`).join("")}</div></div>`).join("")}
    <p class="sample" style="margin:10px 0 0">Kort behåller det viktigaste i passet.</p></details>
  </div><div>
-  <div class="box"><span class="tag">Mina lag</span><h3 style="font:900 28px/1 Archivo;font-variation-settings:'wdth' 70;text-transform:uppercase;margin:10px 0 6px">F15 Testlaget</h3>
+  ${isAth() ? "" : `<div class="box"><span class="tag">Mina lag</span><h3 style="font:900 28px/1 Archivo;font-variation-settings:'wdth' 70;text-transform:uppercase;margin:10px 0 6px">F15 Testlaget</h3>
    <p style="margin:0 0 12px;color:var(--mute)">Du delar: antal pass per vecka. Mående och anteckningar delas aldrig.</p>
    <div class="seg"><button data-a="shares" data-v="1" aria-pressed="${p.shares}">Dela med tränaren</button><button data-a="shares" data-v="0" aria-pressed="${!p.shares}">Dela inte</button></div>
-   <p><button class="link" data-a="peek">Se vad tränaren ser</button></p></div>
+   <p><button class="link" data-a="peek">Se vad tränaren ser</button></p></div>`}
   <div class="box soft" style="margin-top:16px"><b>Dina data</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Allt i demon sparas bara i den här webbläsaren.</p>
-   <div class="field"><span class="l">Testa dagar mellan matcherna</span><div class="chips">${[4,7,8,9,10,11,14].map(g=>`<button class="chip" data-a="testGap" data-v="${g}">${g}</button>`).join("")}</div>
+   ${isAth() ? `<div style="margin-bottom:12px"><button class="chip" data-a="athTestMiss">Testa ett missat pass</button></div>` : `<div class="field"><span class="l">Testa dagar mellan matcherna</span><div class="chips">${[4,7,8,9,10,11,14].map(g=>`<button class="chip" data-a="testGap" data-v="${g}">${g}</button>`).join("")}</div>
    <div style="margin-top:8px"><button class="chip" data-a="testMiss">Testa missade pass</button></div>
-   <p class="sample" style="margin:0">Byter ut matcher mot exempel. Återställ demon tar tillbaka dem.</p></div>
+   <p class="sample" style="margin:0">Byter ut matcher mot exempel. Återställ demon tar tillbaka dem.</p></div>`}
    <button class="btn sm ghost" data-a="reset">Återställ demon</button></div>
  </div></div>`;
 };
@@ -764,6 +948,8 @@ VIEWS.laget = () => {
 
 /* ---------- ARK ---------- */
 const SHEETS = {};
+SHEETS.intro = () => introSheet();
+SHEETS.aweek = () => weekSheet();
 SHEETS.day = () => {
  const d = dayOf(S.sheet.date), s = d.session ? sessionFor(d) : null, lg = loggedOn(d.date);
  const f = d.field || "";
@@ -776,9 +962,9 @@ SHEETS.day = () => {
    <label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" data-a="little" data-v="${d.match.id}" ${d.match.little?"checked":""} style="width:22px;height:22px"> Jag spelade lite eller inte alls</label>
    <p style="font-size:13px;color:var(--mute);margin:6px 0 10px">Då blir dagen efter ett extra tungt pass i stället för vila.</p>
    <button class="btn sm ghost" data-a="delMatch" data-v="${d.match.id}">Ta bort matchen</button></div>` : `
- ${missedField(d)}${d.date<T ? "" : gymField(d.date)}${editField(d)}
- <div class="field"><span class="l">${BALL} Handbollsträning</span><div class="chips">${[["","Ingen"],["light","Lätt"],["normal","Normal"],["hard","Tuff"]].map(([k,n])=>`<button class="chip" data-a="field" data-v="${k}" aria-pressed="${f===k}">${n}</button>`).join("")}</div>
-  ${d.teamBall?`<p class="sample" style="margin:0">Tränaren har lagt in lagträning den här dagen.${S.plan.field[d.date]==="none"?" Du har markerat att du inte är med.":""}</p>`:""}</div>`}
+ ${isAth() ? athDayFields(d) : `${missedField(d)}${d.date<T ? "" : gymField(d.date)}${editField(d)}${mobField(d)}`}
+ ${isAth() ? "" : `<div class="field"><span class="l">${BALL} Handbollsträning</span><div class="chips">${[["","Ingen"],["light","Lätt"],["normal","Normal"],["hard","Tuff"]].map(([k,n])=>`<button class="chip" data-a="field" data-v="${k}" aria-pressed="${f===k}">${n}</button>`).join("")}</div>
+  ${d.teamBall?`<p class="sample" style="margin:0">Tränaren har lagt in lagträning den här dagen.${S.plan.field[d.date]==="none"?" Du har markerat att du inte är med.":""}</p>`:""}</div>`}`}
  ${s ? `<h2 style="margin-top:20px">Passet <small>${s.minutes} min</small></h2>${d.date>=T && LEN[d.type] ? tweakField(s) : ""}${s.items.map((it,i)=>`<div class="it"><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}</span></div><span></span></div>`).join("")}
  ${s.notes.map(n=>`<div class="note" style="margin-top:10px">${esc(n)}</div>`).join("")}
  ${s.tip?`<p style="font-size:14px;color:var(--mute)">${esc(s.tip)}</p>`:""}
@@ -792,20 +978,20 @@ function tweakField(s){
 }
 const everyDay = i => `varje ${WDL[i].toLowerCase()}`;
 function gymField(date){
- const i = wdIdx(date), rule = GP.weeklyRuleFor(S.plan.access, date), ok = GP.isGymAvailable(S.plan.access, date);
+ const i = wdIdx(date), rule = GP.weeklyRuleFor(access(), date), ok = GP.isGymAvailable(access(), date);
  const state = ok ? "1" : rule ? "w" : "0";
- return `<div class="field"><span class="l">Finns gym den här dagen?</span><div class="chips">
+ return `<div class="field"><span class="l">${isAth()?"Kan du träna den här dagen?":"Finns gym den här dagen?"}</span><div class="chips">
   ${[["1","Ja"],["0","Nej, inte den här dagen"],["w",`Nej, ${everyDay(i)}`]].filter(([k])=>!(rule && k==="0")).map(([k,n])=>`<button class="chip" data-a="gym" data-v="${k}" aria-pressed="${state===k}">${n}</button>`).join("")}</div>
-  ${rule && ok ? `<p class="sample" style="margin:0">Gäller bara den här dagen. Annars är ${everyDay(i)} utan gym.</p>`:""}
+  ${rule && ok ? `<p class="sample" style="margin:0">Gäller bara den här dagen. Annars är ${everyDay(i)} ${isAth()?"ledig":"utan gym"}.</p>`:""}
   ${rule ? `<div><button class="link" data-a="gymSheet">Ändra för alla ${WDL[i].toLowerCase()}ar</button></div>`:""}</div>`;
 }
 SHEETS.gym = () => {
  const acc = S.sheet.access;
- return `<button class="x" data-a="close">Avbryt</button><h3>Dagar utan gym</h3>
- <p style="margin:0 0 14px;color:var(--mute)">Gym finns alla dagar om du inte säger något annat. Markera de veckodagar då du inte kan gymma, till exempel på grund av skolan.</p>
- <div class="field"><span class="l">Utan gym varje</span><div class="chips">${WDL.map((n,i)=>`<button class="chip" data-a="gymWd" data-v="${i}" aria-pressed="${!!wdRule(acc,i)}">${n}</button>`).join("")}</div></div>
+ return `<button class="x" data-a="close">Avbryt</button><h3>${isAth()?"Dagar du inte kan träna":"Dagar utan gym"}</h3>
+ <p style="margin:0 0 14px;color:var(--mute)">${isAth()?"Alla dagar är möjliga om du inte säger något annat. Markera de veckodagar då du inte kan träna.":"Gym finns alla dagar om du inte säger något annat. Markera de veckodagar då du inte kan gymma, till exempel på grund av skolan."}</p>
+ <div class="field"><span class="l">${isAth()?"Inte":"Utan gym"} varje</span><div class="chips">${WDL.map((n,i)=>`<button class="chip" data-a="gymWd" data-v="${i}" aria-pressed="${!!wdRule(acc,i)}">${n}</button>`).join("")}</div></div>
  ${WDL.map((n,i)=>{ const w=wdRule(acc,i); return w?`<div class="field"><label for="gw${i}">${n} till och med <small style="color:var(--mute);font-weight:500">frivilligt</small></label><input class="in" type="date" id="gw${i}" data-i="gymto.${i}" min="${T}" value="${esc(w.to||"")}"></div>`:""; }).join("")}
- <p style="font-size:14px;color:var(--mute)">En enstaka dag ändrar du genom att trycka på dagen i matchcykeln.</p>
+ <p style="font-size:14px;color:var(--mute)">En enstaka dag ändrar du genom att trycka på dagen i ${isAth()?"kalendern":"matchcykeln"}.</p>
  <button class="btn pri" style="width:100%" data-a="gymSave">Spara</button>`;
 };
 /* En enskild vecka: ett annat antal pass, eller egna valda pass. */
@@ -873,7 +1059,7 @@ SHEETS.ex = () => { const e = ex(S.sheet.slug); return `<button class="x" data-a
 SHEETS.peek = () => `<button class="x" data-a="close">Stäng</button><h3>Det tränaren ser</h3><p style="color:var(--mute)">Så här ser tränaren gruppen. Bara det spelaren valt att dela syns.</p>${teamTable()}`;
 SHEETS.pick = () => `<button class="x" data-a="sheet" data-v="back">‹ Tillbaka till passet</button><h3>Lägg till övning</h3>
  <div class="field"><input class="in" data-i="bankQ" id="bq" placeholder="Sök övning" value="${esc(S.bankQ)}"></div>
- <div class="chips" style="margin-bottom:10px">${BANK.map(b=>`<button class="chip" data-a="bankCat" data-v="${b.key}" aria-pressed="${S.bankCat===b.key&&!S.bankQ}">${b.md?b.md+" · ":""}${b.name}</button>`).join("")}</div>
+ <div class="chips" style="margin-bottom:10px">${bank().map(b=>`<button class="chip" data-a="bankCat" data-v="${b.key}" aria-pressed="${S.bankCat===b.key&&!S.bankQ}">${b.md?b.md+" · ":""}${b.name}</button>`).join("")}</div>
  <div id="banklist">${bankList(true)}</div>`;
 const swapOpts = (slug, eq) => { const e = ex(slug), ok = n => n.slug!==slug && fits(n, eq, 3) && !n.accessory;
  const same = EX.filter(n => ok(n) && n.pattern===e.pattern), cat = EX.filter(n => ok(n) && n.pattern!==e.pattern && n.category===e.category);
@@ -887,7 +1073,7 @@ SHEETS.pass = () => {
   <p style="font-size:14px;color:var(--mute)">Justera, byt eller slumpa övningar för din egen del. Det blir din kopia, tränarens pass ändras inte.</p>` :
  `<h3>${S.sheet.isNew?"Nytt pass":"Ändra pass"}</h3>
  <div class="field"><label for="tn">Namn</label><input class="in" id="tn" data-i="ed.name" value="${esc(ed.name)}" maxlength="60" placeholder="T.ex. Styrka helkropp"></div>
- <div class="field"><span class="l">Kategori</span><div class="chips">${CATS.map(k=>`<button class="chip" data-a="edCat" data-v="${k.key}" aria-pressed="${ed.category===k.key}">${k.md?k.md+" · ":""}${k.name}</button>`).join("")}</div></div>
+ <div class="field"><span class="l">Kategori</span><div class="chips">${cats().map(k=>`<button class="chip" data-a="edCat" data-v="${k.key}" aria-pressed="${ed.category===k.key}">${k.md?k.md+" · ":""}${k.name}</button>`).join("")}</div></div>
  <div class="field"><label for="tno">Anteckning <small style="color:var(--mute);font-weight:500">frivilligt</small></label><textarea class="in" id="tno" data-i="ed.note" maxlength="500">${esc(ed.note)}</textarea></div>`}
  ${coach ? `<div class="field"><span class="l">Vem får passet? · F15 Testlaget</span><div class="seg"><button data-a="share" data-v="all" aria-pressed="${ed.share.mode==="all"}">Hela laget</button><button data-a="share" data-v="some" aria-pressed="${ed.share.mode==="some"}">Välj spelare</button><button data-a="share" data-v="none" aria-pressed="${ed.share.mode==="none"}">Inte delat</button></div>
   ${ed.share.mode==="some"?`<div class="chips" style="margin-top:8px">${TEAM.map(t=>`<button class="chip" data-a="member" data-v="${t.name}" aria-pressed="${ed.share.members.includes(t.name)}">${t.name}</button>`).join("")}</div>`:""}</div>` : ""}
@@ -1154,11 +1340,83 @@ function tryAmount(amount, msg){
  S.plan = next; S.sheet = null; save(); render(); toast(msg || "Sparat. Matchcykeln påverkas inte.");
 }
 function tryAccess(next){
+ if(isAth()) return athAccess(next);
  if(JSON.stringify(next)===JSON.stringify(S.plan.access)){ if(S.sheet.k==="gym") S.sheet=null; renderLayer(); return; }
  change({...S.plan, access:next}, "change", "Sparat. Matchcykeln påverkas inte.");
 }
 /* Ett nytt viktigaste mål kan ändra vilka extrapass som ryms. Spelaren får se det innan det gäller. */
-function goalChanged(){ const r = normalNow(), f = GOAL_FIRST[S.prof.top]; if(r.n!==null && (r.first||"strength")!==(f||"strength")) tryAmount(GP.setNormal(S.plan.amount, now().start, r.n, f), "Målet är sparat. Matchcykeln påverkas inte."); }
+function goalChanged(){ if(isAth()) return; const r = normalNow(), f = GOAL_FIRST[S.prof.top]; if(r.n!==null && (r.first||"strength")!==(f||"strength")) tryAmount(GP.setNormal(S.plan.amount, now().start, r.n, f), "Målet är sparat. Matchcykeln påverkas inte."); }
+/* ---------- ATLET: åtgärder ---------- */
+const toggle = (list, v) => { const i = list.indexOf(v); if(i>=0) list.splice(i,1); else list.push(v); return list; };
+const draft = () => S.sheet?.k==="intro" ? S.sheet.d : S.ath;
+const redraw = () => { if(S.sheet?.k==="intro") renderLayer(); else { save(); render(); } };
+const pastOf = (ath, m) => Object.fromEntries(Object.entries(ath.weeks[m]?.days || athDone(ath,m,add(athStart(),-1))).filter(([d])=>d<athStart()));
+function showOption(i){ const sh = S.sheet; sh.i = i; sh.days = {...pastOf(sheetAth(),sh.m), ...(sh.opts[i]?.days||{})}; sh.edit = null; }
+function openWeek(m, over){
+ const w = S.ath.weeks[m], cur = athWeek(S.ath,S.prof,m).days;
+ S.sheet = {k:"aweek", m, n:w?.n??null, pick:!!w?.pick, i:0, left:[], edit:null, opts:w?[]:athSuggest(S.ath,S.prof,m).options, days:{...cur}, ...over}; S.toast = null; renderLayer();
+}
+function athAccess(next){
+ const st = athStart(), old = S.ath.access; if(JSON.stringify(next)===JSON.stringify(old)){ if(S.sheet?.k==="gym") S.sheet=null; renderLayer(); return; }
+ S.ath.access = next;
+ const hit = Object.keys(S.ath.weeks).sort().filter(m=>Object.keys(S.ath.weeks[m].days).some(d=>d>=st && GP.isGymAvailable(old,d) && !canTrain(S.ath,d)));
+ for(const m of hit.slice(1)) delete S.ath.weeks[m];
+ const m = hit[0]; if(S.sheet?.k!=="day" || m) S.sheet = null; save(); render();
+ if(!m){ toast("Sparat."); return; }
+ const keep = Object.fromEntries(Object.entries(S.ath.weeks[m].days).filter(([d])=>d>=st)), p = GP.placePasses(openDays(S.ath,m), Object.values(keep), athPrior(S.ath,S.prof,m), keep);
+ openWeek(m, {opts:p.options, left:p.left}); showOption(0); renderLayer();
+}
+const ATH = {
+ user(v){
+  if(v==="idrottare"){ S.prof.user = v; save(); render(); goalChanged(); return; }
+  if(S.ath){ S.prof.user = v; save(); render(); return; }
+  S.sheet = {k:"intro", step:0, d:{goals:[...S.prof.goals], top:S.prof.top, exp:S.prof.exp, eq:S.prof.eq, focus:[], main:null, n:3, access:{weekly:[...S.plan.access.weekly], dates:{}}, avoid:[], limits:""}}; renderLayer();
+ },
+ iGoal(v){ const d=S.sheet.d; toggle(d.goals,v); if(!d.goals.includes(d.top)) d.top=d.goals[0]||null; renderLayer(); },
+ iTop(v){ S.sheet.d.top=v; renderLayer(); },
+ iExp(v){ S.sheet.d.exp=v; renderLayer(); },
+ iEq(v){ S.sheet.d.eq=v; renderLayer(); },
+ iDay(v){ const d=S.sheet.d; d.access = wdRule(d.access,+v) ? GP.openWeekday(d.access,+v,T) : GP.closeWeekday(d.access,+v,T); renderLayer(); },
+ iBack(){ S.sheet.step--; renderLayer(); },
+ iBackWeek(){ S.sheet = {k:"intro", step:INTRO.length-1, d:S.sheet.d}; renderLayer(); },
+ iNext(){
+  const sh=S.sheet; if(sh.step<INTRO.length-1){ sh.step++; renderLayer(); return; }
+  const {goals,top,exp,eq,...rest} = sh.d, ath = {...rest, from:T, review:add(T,49), missed:"ask", weeks:{}, mob:{}}, prof = {...S.prof, goals, top, exp, eq, user:"atlet"};
+  const m = openDays(ath,monday(T)).length ? monday(T) : add(monday(T),7);
+  S.sheet = {k:"aweek", intro:true, d:sh.d, ath, prof, m, i:0, left:[], edit:null, opts:athSuggest(ath,prof,m).options}; showOption(0); renderLayer();
+ },
+ aFocus(v){ const d=draft(); toggle(d.focus,v); if(!d.focus.includes(d.main)) d.main=d.focus[0]||null; redraw(); },
+ aMain(v){ draft().main=v; redraw(); },
+ aN(v){ draft().n=+v; redraw(); },
+ aAvoid(v){ toggle(draft().avoid,v); redraw(); },
+ aMissed(v){ S.ath.missed=v; save(); render(); },
+ athReviewed(){ S.ath.review=add(T,49); save(); render(); toast("Bra. Appen frågar igen om sju veckor."); },
+ athOk(v){ S.ath.weeks[v]={days:{...athWeek(S.ath,S.prof,v).days}}; save(); render(); toast("Veckan är godkänd."); },
+ aweek(v){ const [m,d]=v.split(":"); openWeek(m, {edit:d||null}); },
+ wN(v){ const sh=S.sheet; sh.n = v ? +v : null; sh.pick=false; const p=athSuggest(S.ath,S.prof,sh.m,sh.n); sh.opts=p.options; sh.left=[]; showOption(0); renderLayer(); },
+ wPick(v){ const sh=S.sheet, [t,n]=v.split(":"), st=athStart(), types=Object.entries(sh.days).filter(([d])=>d>=st).map(([,x])=>x).concat(sh.left);
+  if(+n>0) types.push(t); else types.splice(types.lastIndexOf(t),1);
+  const p=GP.placePasses(openDays(S.ath,sh.m), types, athPrior(S.ath,S.prof,sh.m)); sh.pick=true; sh.pickOpen=true; sh.n=null; sh.opts=p.options; sh.left=p.left; showOption(0); renderLayer(); },
+ wDay(v){ S.sheet.edit = S.sheet.edit===v ? null : v; renderLayer(); },
+ wSet(v){ const sh=S.sheet, [d,t]=v.split(":"); sh.days={...sh.days}; if(t) sh.days[d]=t; else delete sh.days[d]; sh.edit=null; renderLayer(); },
+ wNext(){ showOption((S.sheet.i+1)%S.sheet.opts.length); renderLayer(); },
+ wOk(){
+  const sh=S.sheet; if(sh.intro){ S.ath=sh.ath; S.prof=sh.prof; }
+  const w=S.ath.weeks[sh.m]; S.ath.weeks[sh.m]={days:sh.days, ...(sh.n!=null?{n:sh.n}:{}), ...(sh.pick?{pick:true}:{}), skip:{...w?.skip, ...(sh.replan?{[sh.replan]:true}:{})}};
+  S.sheet=null; if(sh.intro) S.view="idag"; save(); render(); if(sh.intro) scrollTo(0,0); toast(sh.intro?"Klart. Nu kan du köra igång.":"Veckan är godkänd.");
+ },
+ athSkip(v){ const w=S.ath.weeks[monday(v)]; w.skip={...w.skip,[v]:true}; save(); render(); },
+ athReplan(v){
+  const m=monday(v), st=athStart(), w=S.ath.weeks[m], rest=Object.fromEntries(Object.entries(w.days).filter(([d])=>d>=st)), p=GP.replanWeek(openDays(S.ath,m), rest, w.days[v], athPrior(S.ath,S.prof,m));
+  if(!p){ A.athSkip(v); toast("Det finns ingen bra plats för passet den här veckan. Det räknas som missat."); return; }
+  openWeek(m, {opts:p.options, replan:v}); showOption(0); renderLayer();
+ },
+ athTestMiss(){
+  const m=monday(T), y=add(T,-1); if(y<m){ toast("Idag är det måndag, så det finns inget pass att missa än."); return; }
+  const d=Object.fromEntries(Object.entries(athWeek(S.ath,S.prof,m).days).filter(([x])=>x!==y)); S.hist=S.hist.filter(h=>h.date!==y||h.mob); if(S.ath.from>y) S.ath.from=y;
+  S.ath.weeks[m]={days:{...d,[y]:"core"}, skip:{}}; S.ath.missed="ask"; S.view="idag"; save(); render(); scrollTo(0,0); toast("Nu finns det ett missat pass från igår.");
+ }
+};
 const A = {
  go(v){ S.view=v; S.sheet=null; render(); scrollTo(0,0); },
  role(v){ S.role=v; S.view = v==="tranare"?"laget":"idag"; S.sheet=null; save(); render(); },
@@ -1221,7 +1479,7 @@ const A = {
  },
  startDay(v){
   if(S.active){ A.resume(); return; }
-  const d = dayOf(v), s = sessionFor(d);
+  const d = dayOf(v), s = sessionFor(d); if(!s.items.length){ toast("Passet har inga övningar. Välj en annan passtyp eller utrustning."); return; }
   S.active = {...toWorkout(TYPES[d.type].name, d.type, d.label, s.items), eq:s.eq, open:true, cur:0, date:v};
   S.sheet=null; save(); render();
  },
@@ -1248,7 +1506,7 @@ const A = {
  rpe(v){ S.active.rpe=+v; renderLayer(); },
  finish(){
   const w = S.active;
-  S.hist.push({id:w.id, date:w.date||T, type:w.type, label:w.label, title:w.title, rpe:w.rpe, min:Math.max(1,Math.round((Date.now()-w.started)/60000)), items:w.items.map(i=>({slug:i.slug, sets:i.log.map(s=>({kg:parseFloat(s.kg)||0, reps:+s.reps||0, done:s.done}))}))});
+  S.hist.push({...(w.mob?{mob:true}:{}), id:w.id, date:w.date||T, type:w.type, label:w.label, title:w.title, rpe:w.rpe, min:Math.max(1,Math.round((Date.now()-w.started)/60000)), items:w.items.map(i=>({slug:i.slug, sets:i.log.map(s=>({kg:parseFloat(s.kg)||0, reps:+s.reps||0, done:s.done}))}))});
   S.active=null; S.rest=null; save(); render(); toast("Passet är sparat. Det syns i Utveckling.");
  },
  passTab(v){ S.passTab=v; render(); },
@@ -1276,7 +1534,7 @@ const A = {
  delPass(){ const sh=S.sheet, list=sh.from==="mine"?"mine":"coach"; S[list]=S[list].filter(p=>p.id!==sh.ed.id); S.sheet=null; save(); render(); toast("Passet är borttaget."); },
  bankCat(v){ S.bankCat=v; S.bankQ=""; S.sheet&&S.sheet.k==="pick" ? renderLayer() : render(); },
  gym(v){
-  const d=S.sheet.date, acc=S.plan.access;
+  const d=S.sheet.date, acc=access();
   let next;
   if(v==="w"){ next = GP.weeklyRuleFor(acc,d) ? acc : GP.closeWeekday(acc, wdIdx(d), d); next = {...next, dates:{...next.dates}}; delete next.dates[d]; }
   else next = GP.setDate(acc, d, v==="1");
@@ -1287,7 +1545,7 @@ const A = {
  weekN(v){ S.sheet.c = v ? {n:+v} : null; renderLayer(); },
  weekPass(v){ const {m,c}=S.sheet, k=GP.passesInWeek(m, {...factsOf(S.plan), amount:GP.setWeek(S.plan.amount, m, now().start, c)}, S.plan.saved).filter(x=>x.kept).map(x=>x.key); S.sheet.c={only:k.includes(v)?k.filter(x=>x!==v):[...k,v]}; renderLayer(); },
  weekSave(){ const {m,c}=S.sheet; if(JSON.stringify(c)===JSON.stringify(GP.weekChoiceAt(S.plan.amount, add(m,6)))){ A.close(); return; } tryAmount(GP.setWeek(S.plan.amount, m, now().start, c)); },
- gymSheet(){ S.sheet={k:"gym", access:S.plan.access}; renderLayer(); },
+ gymSheet(){ S.sheet={k:"gym", access:access()}; renderLayer(); },
  gymWd(v){ const acc=S.sheet.access, i=+v; S.sheet.access = wdRule(acc,i) ? GP.openWeekday(acc,i,T) : GP.closeWeekday(acc,i,T); renderLayer(); },
  gymSave(){ tryAccess(S.sheet.access); },
  propOk(){ const sh=S.sheet; S.plan={...sh.next, saved:GP.savedWith(sh.p, sh.i, true), news:null}; S.sheet=null; save(); render(); toast("Den nya matchcykeln gäller nu."); },
@@ -1330,9 +1588,12 @@ const A = {
  prof(v){ const [k,x]=v.split(":"); S.prof[k]=x; save(); render(); if(k==="top") goalChanged(); },
  goal(v){ const p=S.prof, i=p.goals.indexOf(v); if(i>=0) p.goals.splice(i,1); else p.goals.push(v); if(!p.goals.includes(p.top)) p.top=p.goals[0]||null; save(); render(); goalChanged(); },
  profLen(v){ const [t,l]=v.split(":"); S.prof.len={...S.prof.len,[t]:l}; S.lenOpen=true; save(); render(); },
- tweak(v){ const [k,x]=v.split(":"), d=dayOf(S.sheet.date), o=S.tweak[d.date]; S.tweak={...S.tweak,[d.date]:{...(o?.type===d.type?o:{}), type:d.type, [k]:x}}; save(); render(); },
+ tweak(v){ const [k,x]=v.split(":"), d=dayOf(S.sheet?.date||T), o=S.tweak[d.date]; S.tweak={...S.tweak,[d.date]:{...(o?.type===d.type?o:{}), type:d.type, [k]:x}}; save(); render(); },
  shares(v){ S.prof.shares = v==="1"; save(); render(); },
- reset(){ try{ ["role","plan","prof","tweak","well","health","inj","rehab","hist","mine","coach","active"].forEach(k=>localStorage.removeItem("gpA:"+k)); }catch{} location.reload(); }
+ startMob(v){ if(S.active){ A.resume(); return; } const s=sessionFor({date:v, type:"mobility", label:"Rörlighet"}); S.active={...toWorkout("Rörlighet","mobility","Rörlighet",s.items), mob:true, eq:s.eq, open:true, cur:0, date:v}; S.sheet=null; save(); render(); },
+ mob(v){ const m=mobStore(); if(m[v]) delete m[v]; else m[v]=true; save(); render(); },
+ ...ATH,
+ reset(){ try{ ["role","plan","prof","tweak","ath","well","health","inj","rehab","hist","mine","coach","active"].forEach(k=>localStorage.removeItem("gpA:"+k)); }catch{} location.reload(); }
 };
 document.addEventListener("click", e => {
  const b = e.target.closest("[data-a]"); if(!b) return;
@@ -1342,6 +1603,7 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => {
  const k = e.target.dataset.i; if(!k) return; const v = e.target.value;
  if(k==="bankQ"){ S.bankQ=v; const l=$("banklist"); if(l) l.innerHTML = (S.sheet&&S.sheet.k==="pick") ? bankList(true) : `<p style="margin:0 0 6px;color:var(--mute)">${v?"Sökresultat":esc(BANK.find(x=>x.key===S.bankCat).dose)}</p>`+bankList(false); return; }
+ if(k==="ath.limits"){ if(S.sheet?.k==="intro") S.sheet.d.limits=v; else { S.ath.limits=v; save(); } return; }
  if(k==="prof.name"){ S.prof.name=v; save(); return; }
  if(k==="hnote"){ S.health[T]={...(S.health[T]||{}), note:v}; save(); return; }
  if(k==="injnote"){ S.sheet.note=v; return; }

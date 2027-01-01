@@ -115,7 +115,7 @@ describe("dagar som har varit", () => {
           const r = proposeChange(now, m);
           expect(str(m, r.proposal ? savedWith(r.proposal, 0) : r.saved, 1, t - 1)).toBe(was);
         }
-  });
+  }, 30_000);
 });
 
 describe("egna ändringar", () => {

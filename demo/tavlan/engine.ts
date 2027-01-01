@@ -5,3 +5,4 @@ export {
 } from "@/lib/cycle-choice";
 export { seededRandom, VARIATION } from "@/lib/variation";
 export { normalAt, setNormal, setWeek, weekChoiceAt } from "@/lib/training-amount";
+export { PASS_TYPES, placePasses, remainingCount, replanWeek, suggestWeek } from "@/lib/athlete-week";

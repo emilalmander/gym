@@ -164,3 +164,14 @@ Den riktiga appens profil, `focus.ts` och `suggest.ts` är oförändrade.
 Ordningen är MD-1, MD-2, MD+1, MD+2, sedan extrapassen, där det viktigaste utvecklingsmålet avgör vilket som går först.
 Varje val gäller från ett datum, så dagar som har varit ändras inte. Ett pass som spelaren själv lägger till på en ledig
 dag räknas utöver taket (`SavedCycle.added`). Utan val är matchcykeln exakt som förut. Används bara i Tavlan än så länge.
+
+### Atlet
+
+Atlet är samma app utan matcher. `src/lib/athlete-week.ts` föreslår veckan: mål och prioriteringar ger varje passtyp en vikt
+(`weightsFor`), passen delas ut efter vikt och placeras efter regler och poäng (`suggestWeek`, `placePasses`, `replanWeek`).
+Styrka ligger aldrig två dagar i rad och explosivt aldrig dagen efter styrka. Ett pass som inte får plats lämnas utanför.
+I Tavlan ligger Atletens uppgifter i `S.ath`, skilt från Idrottarens matchcykel, så att man kan byta fram och tillbaka.
+En godkänd vecka sparas i `S.ath.weeks` och ändras bara av användaren. Veckor utan godkännande räknas fram som förslag.
+
+Bål (`core`) och rörlighet (`mobility`) är egna passtyper. Idrottarens MD+3 är fortfarande Core och rörlighet, enligt
+dokumentet. Rörlighet kan läggas till för hand på en dag i båda profilerna (`mobStore()`) och räknas inte in i veckans antal.

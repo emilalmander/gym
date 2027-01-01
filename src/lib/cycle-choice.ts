@@ -8,9 +8,10 @@
 // Dagar som redan har varit ändras aldrig, och ett missat pass ändrar inget
 // förrän spelaren själv flyttar det eller ber om en ny cykel.
 import { gapAllowed, gapScore, type GapRole } from "@/lib/cycle-planner";
-import { addDays, daysBetween } from "@/lib/dates";
+import { addDays, daysBetween, weekStartISO } from "@/lib/dates";
 import { isGymAvailable, planWithAccess, weekdayOf, type CycleInput, type GymAccess } from "@/lib/gym-access";
 import { DAY_TYPES, LABEL_GAP, type DayType, type MdDay } from "@/lib/md";
+import { applyAmount, hasAmount, weekEnd, weekPasses, type Held, type TrainingAmount, type WeekPass } from "@/lib/training-amount";
 
 export const ROLES = ["MD+1", "MD+2", "MD+3", "MD-4", "MD-3", "MD-2", "MD-1"] as const;
 export type Role = (typeof ROLES)[number];
@@ -34,9 +35,17 @@ const PRIORITY: Role[] = ["MD-1", "MD-2", "MD+1", "MD+2", "MD+3"];
 const MAX_OPTIONS = 5;
 const HORIZON = 42;
 
-export type Facts = CycleInput & { access: GymAccess };
+export type Facts = CycleInput & { access: GymAccess; /** Pass per vecka. Utan värde: så många som matchcykeln ger. */ amount?: TrainingAmount };
 export type PlannedDay = { label: string; type: DayType };
-export type SavedCycle = { days: Record<string, PlannedDay>; locks: Record<string, Choice>; ok: boolean };
+export type SavedCycle = {
+  days: Record<string, PlannedDay>;
+  locks: Record<string, Choice>;
+  ok: boolean;
+  /** Dagarna före detta datum är sparade som de visades och ändras inte av antalet pass per vecka. */
+  from?: string;
+  /** Lediga dagar där spelaren själv har lagt till ett pass, utöver veckans antal. */
+  added?: string[];
+};
 export type SavedCycles = Record<string, SavedCycle>;
 export type Cycle = { key: string; prev: string | null; next: string | null };
 
@@ -51,14 +60,37 @@ export function cycleAt(facts: Pick<Facts, "matches">, date: string): Cycle {
   return { key: keyOf(prev, next), prev, next };
 }
 
-/** Matchcykeln som spelaren ser den. */
-export function showPlan(from: string, count: number, facts: Facts, saved: SavedCycles): MdDay[] {
+/** Hela matchcykeln, även pass som inte ryms i veckans antal. */
+function fullPlan(from: string, count: number, facts: Facts, saved: SavedCycles): MdDay[] {
   return planWithAccess(from, count, facts, facts.access).map((d) => {
     const own = d.type === "match" ? undefined : saved[cycleAt(facts, d.date).key]?.days[d.date];
     if (!own) return d;
     const { session, heavy } = DAY_TYPES[own.type];
     return { ...d, ...own, session, avoidHeavyLowerBody: d.field === "hard" && heavy, overridden: own.type !== d.type || own.label !== d.label };
   });
+}
+
+const heldBy = (facts: Facts, saved: SavedCycles): Held => {
+  const of = (date: string) => saved[cycleAt(facts, date).key];
+  return {
+    fixed: (date) => Boolean(of(date)?.from && of(date).days[date] && date < of(date).from!),
+    locked: (date) => Boolean(of(date)?.locks[date]),
+    added: (date) => Boolean(of(date)?.added?.includes(date)),
+  };
+};
+
+/** Matchcykeln som spelaren ser den. */
+export function showPlan(from: string, count: number, facts: Facts, saved: SavedCycles): MdDay[] {
+  if (!hasAmount(facts.amount)) return fullPlan(from, count, facts, saved);
+  const lo = weekStartISO(from);
+  const to = addDays(from, count - 1);
+  const weeks = fullPlan(lo, daysBetween(lo, weekEnd(to)) + 1, facts, saved);
+  return applyAmount(weeks, facts.amount, heldBy(facts, saved)).filter((d) => d.date >= from && d.date <= to);
+}
+
+/** Alla pass som matchcykeln ger en vecka, och vilka av dem som ryms. */
+export function passesInWeek(monday: string, facts: Facts, saved: SavedCycles): WeekPass[] {
+  return weekPasses(fullPlan(monday, 7, facts, saved), facts.amount ?? { normal: [], weeks: {} }, heldBy(facts, saved));
 }
 
 const between = (c: Cycle): string[] => {
@@ -183,11 +215,31 @@ export function searchCycle({ facts, cycle, start, past, done, locks }: SearchIn
 const sameDays = (a: Record<string, PlannedDay>, b: Record<string, PlannedDay>, from: string) =>
   Object.keys({ ...a, ...b }).every((d) => d < from || (a[d]?.label === b[d]?.label && a[d]?.type === b[d]?.type));
 
-/** Cykeln så som den visas nu. */
-function shownDays(facts: Facts, saved: SavedCycles, cycle: Cycle): Record<string, PlannedDay> {
+/**
+ * Cykeln så som den är nu. Dagar före `start` är som de visades. Från `start`
+ * är även pass med som inte ryms i veckans antal, så att de kommer tillbaka om antalet höjs.
+ */
+function shownDays(facts: Facts, saved: SavedCycles, cycle: Cycle, start: string): Record<string, PlannedDay> {
   const days = between(cycle);
-  return days.length ? Object.fromEntries(showPlan(days[0], days.length, facts, saved).map((d) => [d.date, planned(d)])) : {};
+  if (!days.length) return {};
+  const all = fullPlan(days[0], days.length, facts, saved);
+  const shown = showPlan(days[0], days.length, facts, saved);
+  return Object.fromEntries(all.map((d, i) => [d.date, planned(d.date < start ? shown[i] : d)]));
 }
+
+/** Förslag som ser likadana ut när veckans antal har räknats in visas bara en gång. */
+function distinct(facts: Facts, saved: SavedCycles, cycle: Cycle, options: Record<string, PlannedDay>[], locks: Record<string, Choice>, start: string, added: string[] = [], not?: string): Record<string, PlannedDay>[] {
+  if (!hasAmount(facts.amount)) return options.slice(0, MAX_OPTIONS);
+  const seen = new Set(not === undefined ? [] : [not]);
+  return options
+    .filter((days) => {
+      const look = looks(facts, { ...saved, [cycle.key]: { days, locks, ok: false, from: start, added } }, cycle);
+      return !seen.has(look) && Boolean(seen.add(look));
+    })
+    .slice(0, MAX_OPTIONS);
+}
+const looks = (facts: Facts, saved: SavedCycles, cycle: Cycle) => showPlan(between(cycle)[0], between(cycle).length, facts, saved).map((d) => d.label).join();
+const searchLimit = (facts: Facts, limit = MAX_OPTIONS) => (hasAmount(facts.amount) ? 60 : limit);
 
 export type Proposal = {
   facts: Facts;
@@ -196,6 +248,9 @@ export type Proposal = {
   /** Förslagen för `cycle`, bäst först. Tom när cykeln inte har några alternativ. */
   options: Record<string, PlannedDay>[];
   locks: Record<string, Choice>;
+  /** Första dagen som förslaget får ändra. */
+  start?: string;
+  added?: string[];
 };
 
 /** Läget när något ändras: dagens datum, första dagen som får ändras, och det som gäller nu. */
@@ -208,7 +263,7 @@ const labelsOf = (days: Record<string, PlannedDay>) => new Set(Object.values(day
 export function savedWith(p: Proposal, index: number, ok = false): SavedCycles {
   const days = p.options[index] ?? p.saved[p.cycle.key]?.days;
   if (!days) return p.saved;
-  return { ...p.saved, [p.cycle.key]: { days, locks: p.locks, ok } };
+  return { ...p.saved, [p.cycle.key]: { days, locks: p.locks, ok, ...(p.start ? { from: p.start } : {}), ...(p.added?.length ? { added: p.added } : {}) } };
 }
 
 export type ProposalView = { days: MdDay[]; before: Record<string, MdDay>; later: boolean };
@@ -249,14 +304,18 @@ export function proposeChange(now: Now, next: Facts): { proposal: Proposal | nul
     const days = between(c);
     // Det som visades förut, även om cykeln slutade med en annan match.
     const shown: Record<string, PlannedDay> = days.length
-      ? Object.fromEntries(showPlan(days[0], days.length, facts, saved).filter((d) => d.type !== "match").map((d) => [d.date, planned(d)]))
+      ? Object.fromEntries(
+          [...showPlan(days[0], days.length, facts, saved).filter((d) => d.date < start), ...fullPlan(days[0], days.length, facts, saved).filter((d) => d.date >= start)]
+            .filter((d) => d.type !== "match")
+            .map((d) => [d.date, planned(d)]),
+        )
       : {};
     const past = pastOf(shown, start);
     const current = Object.keys(past).length > 0;
     if (!own && !current) continue;
     if (!canPlan(c)) {
       const keep = own ? Object.fromEntries(Object.entries(own.days).filter(([d, p]) => d < start || !DAY_TYPES[p.type].session || isGymAvailable(next.access, d))) : {};
-      out[c.key] = { days: { ...keep, ...past }, locks: {}, ok: false };
+      out[c.key] = { days: { ...keep, ...past }, locks: {}, ok: false, from: start };
       continue;
     }
     const locks = Object.fromEntries(Object.entries(own?.locks ?? {}).filter(([d, l]) => l === "rest" || isGymAvailable(next.access, d)));
@@ -271,22 +330,37 @@ export function proposeChange(now: Now, next: Facts): { proposal: Proposal | nul
       const closed = future.some((d) => !isGymAvailable(next.access, d) && isGymAvailable(facts.access, d));
       // Att stänga en dag utan pass påverkar inte cykeln, även om den bästa cykeln hade sett annorlunda ut.
       if (!hit && ((closed && !opened) || !was || sameDays(was, best, start))) {
-        out[c.key] = own ?? { days: shown, locks: {}, ok: false };
+        out[c.key] = own ?? { days: shown, locks: {}, ok: false, from: start };
         continue;
       }
     }
-    out[c.key] = { days: best, locks, ok: false };
+    out[c.key] = { days: best, locks, ok: false, from: start, ...(own?.added ? { added: own.added } : {}) };
   }
   // Framtida cykler utan sparade val följer appens cykel. Hitta den första som ändras.
-  const draft: Proposal = { facts: next, saved: out, cycle: cycleAt(next, today), options: [], locks: {} };
+  const draft: Proposal = { facts: next, saved: out, cycle: cycleAt(next, today), options: [], locks: {}, start };
   const changed = Object.keys(viewProposal(now, draft, 0).before).sort()[0];
   if (!changed) return { proposal: null, saved: out };
   const cycle = cycleAt(next, changed);
   const locks = out[cycle.key]?.locks ?? {};
-  const was = shownDays(next, out, cycle);
+  const added = out[cycle.key]?.added;
+  const was = shownDays(next, out, cycle, start);
   const past = pastOf(was, start);
-  const options = canPlan(cycle) ? searchCycle({ facts: next, cycle, start, past, done: labelsOf(past), locks }) : [];
-  return { proposal: { facts: next, saved: out, cycle, options, locks }, saved: out };
+  const found = canPlan(cycle) ? searchCycle({ facts: next, cycle, start, past, done: labelsOf(past), locks }, searchLimit(next)) : [];
+  return { proposal: { facts: next, saved: out, cycle, options: distinct(next, out, cycle, found, locks, start, added), locks, start, added }, saved: out };
+}
+
+/**
+ * Antalet pass per vecka ändras. Matchcykeln räknas inte om: pass som inte ryms
+ * blir vila, och pass som ryms igen kommer tillbaka. null = inget pass påverkas.
+ */
+export function proposeAmount(now: Now, amount: TrainingAmount): Proposal | null {
+  const facts = { ...now.facts, amount };
+  const draft: Proposal = { facts, saved: now.saved, cycle: cycleAt(facts, now.today), options: [], locks: {}, start: now.start };
+  const changed = Object.keys(viewProposal(now, draft, 0).before).sort()[0];
+  if (!changed) return null;
+  const cycle = cycleAt(facts, changed);
+  const options = canPlan(cycle) ? [shownDays(now.facts, now.saved, cycle, now.start)] : [];
+  return { ...draft, cycle, options, locks: now.saved[cycle.key]?.locks ?? {} };
 }
 
 /** Behåll cykeln som den är fast förutsättningarna ändras, till exempel vid ny handbollsträning. */
@@ -297,7 +371,7 @@ export function keepShown(now: Now, next: Facts): SavedCycles {
   view.forEach((d, i) => {
     if (d.label === shown[i].label && d.type === shown[i].type) return;
     const c = cycleAt(next, d.date);
-    if (canPlan(c)) out[c.key] = { days: shownDays(now.facts, now.saved, c), locks: now.saved[c.key]?.locks ?? {}, ok: now.saved[c.key]?.ok ?? false };
+    if (canPlan(c)) out[c.key] = { days: shownDays(now.facts, now.saved, c, now.start), locks: now.saved[c.key]?.locks ?? {}, ok: now.saved[c.key]?.ok ?? false, from: now.start, added: now.saved[c.key]?.added };
   });
   return out;
 }
@@ -305,7 +379,7 @@ export function keepShown(now: Now, next: Facts): SavedCycles {
 /** Godkänn cykeln som den visas. */
 export function approveShown(now: Now, cycle: Cycle): SavedCycles {
   const own = now.saved[cycle.key];
-  return { ...now.saved, [cycle.key]: { days: { ...own?.days, ...shownDays(now.facts, now.saved, cycle) }, locks: own?.locks ?? {}, ok: true } };
+  return { ...now.saved, [cycle.key]: { days: { ...own?.days, ...shownDays(now.facts, now.saved, cycle, now.start) }, locks: own?.locks ?? {}, ok: true, from: now.start, added: own?.added } };
 }
 
 /**
@@ -314,11 +388,12 @@ export function approveShown(now: Now, cycle: Cycle): SavedCycles {
  */
 export function otherProposals(now: Now, cycle: Cycle, logged: string[]): Proposal | null {
   if (!canPlan(cycle)) return null;
-  const shown = shownDays(now.facts, now.saved, cycle);
-  const options = searchCycle({ facts: now.facts, cycle, start: now.start, past: pastOf(shown, now.start), done: new Set(logged), locks: {} }, MAX_OPTIONS + 1)
-    .filter((o) => !sameDays(o, shown, now.start))
-    .slice(0, MAX_OPTIONS);
-  return options.length ? { facts: now.facts, saved: now.saved, cycle, options, locks: {} } : null;
+  const shown = shownDays(now.facts, now.saved, cycle, now.start);
+  const options = searchCycle({ facts: now.facts, cycle, start: now.start, past: pastOf(shown, now.start), done: new Set(logged), locks: {} }, searchLimit(now.facts, MAX_OPTIONS + 1)).filter(
+    (o) => !sameDays(o, shown, now.start),
+  );
+  const different = distinct(now.facts, now.saved, cycle, options, {}, now.start, [], looks(now.facts, now.saved, cycle));
+  return different.length ? { facts: now.facts, saved: now.saved, cycle, options: different, locks: {}, start: now.start } : null;
 }
 
 /** Spelaren väljer själv vad en dag ska vara. Dagen låses och resten av cykeln planeras runt den. */
@@ -326,31 +401,36 @@ export function changeDay(now: Now, date: string, choice: Choice, base?: Proposa
   const facts = base?.facts ?? now.facts;
   const saved = base?.saved ?? now.saved;
   const cycle = cycleAt(facts, date);
-  const shown = { ...shownDays(facts, saved, cycle) };
+  const shown = shownDays(facts, saved, cycle, now.start);
+  // Ett pass på en ledig dag är ett extra pass. Att byta ett pass mot ett annat är det inte.
+  const before = (base?.cycle.key === cycle.key ? base.added : saved[cycle.key]?.added) ?? [];
+  const extra = choice !== "rest" && hasAmount(facts.amount) && (before.includes(date) || !showPlan(date, 1, facts, saved)[0].session);
+  const added = extra ? [...new Set([...before, date])] : before.filter((d) => d !== date);
   if (!canPlan(cycle)) {
     const day: PlannedDay = choice === "rest" ? restDay(isGymAvailable(facts.access, date)) : { label: choice, type: ROLE_TYPE[choice] };
     const days = { ...saved[cycle.key]?.days, [date]: day };
-    return { facts, saved: { ...saved, [cycle.key]: { days, locks: {}, ok: false } }, cycle, options: [days], locks: {} };
+    const locks = { ...saved[cycle.key]?.locks, [date]: choice };
+    return { facts, saved: { ...saved, [cycle.key]: { days, locks, ok: false, from: now.start, added } }, cycle, options: [days], locks, start: now.start, added };
   }
   const past = pastOf(shown, now.start);
   const earlier = base?.cycle.key === cycle.key ? base.locks : (saved[cycle.key]?.locks ?? {});
   const input = { facts, cycle, start: now.start, past, done: labelsOf(past) };
   // Går de tidigare låsta dagarna inte ihop med den nya gäller den senaste ändringen.
   for (const locks of [{ ...earlier, [date]: choice }, { [date]: choice }]) {
-    const options = searchCycle({ ...input, locks });
-    if (options.length) return { facts, saved, cycle, options, locks };
+    const options = distinct(facts, saved, cycle, searchCycle({ ...input, locks }, searchLimit(facts)), locks, now.start, added);
+    if (options.length) return { facts, saved, cycle, options, locks, start: now.start, added };
   }
-  return { facts, saved, cycle, options: [{ ...shown, [date]: restDay(true) }], locks: {} };
+  return { facts, saved, cycle, options: [{ ...shown, [date]: restDay(true) }], locks: {}, start: now.start };
 }
 
 /** Flytta ett missat pass till en annan dag. Bara den dagen ändras. */
 export function moveMissed(now: Now, from: string, to: string): Proposal | null {
   const cycle = cycleAt(now.facts, from);
-  const shown = shownDays(now.facts, now.saved, cycle);
+  const shown = shownDays(now.facts, now.saved, cycle, now.start);
   const day = shown[from];
   if (!day || !shown[to] || to < now.start || !DAY_TYPES[day.type].session || !isGymAvailable(now.facts.access, to)) return null;
   const locks = { ...now.saved[cycle.key]?.locks, ...(isRole(day.label) ? { [to]: day.label } : {}) };
-  return { facts: now.facts, saved: now.saved, cycle, options: [{ ...shown, [to]: day }], locks };
+  return { facts: now.facts, saved: now.saved, cycle, options: [{ ...shown, [to]: day }], locks, start: now.start, added: now.saved[cycle.key]?.added };
 }
 
 const WEEKDAYS = ["måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"];

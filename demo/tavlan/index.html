@@ -377,7 +377,7 @@ const cycleInput = p => ({
  matches: p.matches.map(m=>({date:m.date, opponent:m.opponent, playedLittle:m.little})),
  field: [...new Set([...Object.keys(p.field), ...Object.keys(p.team||{})])].filter(d=>fieldOn(p,d)).map(d=>({date:d, intensity:fieldOn(p,d)}))
 });
-const factsOf = p => ({...cycleInput(p), access:p.access});
+const factsOf = p => ({...cycleInput(p), access:p.access, amount:p.amount});
 function buildPlan(p, from, to){
  const acc = p.access, ms = [...p.matches].sort((a,b)=>a.date<b.date?-1:1);
  return GP.showPlan(from, diff(from,to)+1, factsOf(p), p.saved||{}).map(d=>({
@@ -389,6 +389,7 @@ function buildPlan(p, from, to){
 function upgradePlan(p){
  if(!p.access) p.access = {weekly:[], dates:Object.fromEntries(Object.keys(p.gymOff||{}).map(d=>[d,false]))};
  if(!p.saved) p.saved = {};
+ if(!p.amount) p.amount = {normal:[], weeks:{}};
  delete p.gymOn; delete p.gymOff; delete p.anchor;
  return p;
 }
@@ -412,6 +413,8 @@ const GOALS = {starkare:"Bli starkare",explosiv:"Bli snabbare och mer explosiv",
 const VARY = {little:["Liten","Någon enstaka övning byts från vecka till vecka. Lätt att följa hur du utvecklas."],more:["Måttlig","Några övningar byts från vecka till vecka."],all:["Stor","De flesta övningar byts från vecka till vecka."]};
 /* Passlängd. Kort behåller passets huvudsyfte (keep = mallens platser), Långt lägger till (more).
    Explosivt och toppning blir aldrig längre med fler hopp, bara med rörlighet och lätt bål. */
+/* Vilka extrapass målet håller kvar längst när alla pass inte får plats i veckan. */
+const GOAL_FIRST = {starkare:"strength", explosiv:"power", skadefri:"core", rorlig:"core", bal:"core"};
 const LENS = {kort:"Kort",normal:"Normal",langt:"Långt"};
 const MOB = {p:["rorlighet"],s:2,r:"5",rir:null,pref:WARM,first:true}, MOB2 = {...MOB,pref:["brostrygg-rotation"]}, CORE = {p:["bal"],s:2,r:"8",rir:null,pref:["pallof-press","dead-bug"]};
 const LEN = {
@@ -618,12 +621,14 @@ function dayRow(d){
 }
 
 /* ---------- MATCHCYKELN (kalender) ---------- */
+const weekName = m => m===monday(T)?"Den här veckan":m===add(monday(T),7)?"Nästa vecka":m<monday(T)?"Förra veckan":"Vecka från "+esc(fmt(m));
 VIEWS.plan = () => {
  const a = monday(T), days = planDays(add(a,-7), add(a,27));
  let h = "", wk = "";
  for(const d of days){
   const m = monday(d.date);
-  if(m!==wk){ wk = m; h += `<div class="weekhead">${m===monday(T)?"Den här veckan":m===add(monday(T),7)?"Nästa vecka":m<monday(T)?"Förra veckan":"Vecka från "+esc(fmt(m))}</div>`; }
+  if(m!==wk){ wk = m; const n = days.filter(x=>x.session && monday(x.date)===m).length, own = GP.weekChoiceAt(S.plan.amount, add(m,6));
+   h += `<div class="weekhead" style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><span>${weekName(m)}</span>${m>=monday(T)?`<button class="link" style="font-size:14px" data-a="week" data-v="${m}" aria-label="Ändra antal pass, ${esc(weekName(m).toLowerCase())}">${n} pass${own?", eget val":""} · Ändra</button>`:""}</div>`; }
   h += dayRow(d);
  }
  return `<h1>Matchcykeln</h1><p class="lead">Lägg in matcher och planträningar. Appen sätter MD-etiketter på dagar då du har gym: MD+1 tung styrka, MD+2 power, MD-2 explosivt, MD-1 priming och vila dagen efter match. När det är längre till nästa match tillkommer MD+3 core och rörlighet, MD-4 tung styrka, MD-3 power och fler vilodagar.</p>
@@ -707,6 +712,8 @@ function drawChart(){
 }
 
 /* ---------- PROFIL ---------- */
+const normalNow = () => GP.normalAt(S.plan.amount, now().start);
+const closedText = () => { const c = WDL.filter((_,i)=>wdRule(S.plan.access,i)).map(n=>n.toLowerCase()+"ar"); return c.length ? `Alla dagar utom ${c.length>1?c.slice(0,-1).join(", ")+" och ":""}${c.at(-1)}.` : "Alla dagar."; };
 VIEWS.lag = () => {
  const p = S.prof;
  return `<h1>Profil</h1><p class="lead">Det som gäller över tid. Ändringar för en enstaka dag gör du på dagen i matchcykeln.</p>
@@ -717,7 +724,9 @@ VIEWS.lag = () => {
   <div class="field"><span class="l">Tillgänglig utrustning</span><div class="chips">${Object.entries(NEEDS_NAME).map(([k,n])=>`<button class="chip" data-a="prof" data-v="eq:${k}" aria-pressed="${p.eq===k}">${n}</button>`).join("")}</div></div>
   <div class="field"><span class="l">Utvecklingsmål <small style="color:var(--mute);font-weight:500">välj ett eller flera</small></span><div class="chips">${Object.entries(GOALS).map(([k,n])=>`<button class="chip" data-a="goal" data-v="${k}" aria-pressed="${p.goals.includes(k)}">${n}</button>`).join("")}</div></div>
   ${p.goals.length>1?`<div class="field"><span class="l">Viktigast av dem</span><div class="chips">${p.goals.map(k=>`<button class="chip" data-a="prof" data-v="top:${k}" aria-pressed="${p.top===k}">${GOALS[k]}</button>`).join("")}</div></div>`:""}
-  ${p.goals.length?`<p class="sample" style="margin:-6px 0 14px">Målen sparas nu, men påverkar inte träningen ännu.</p>`:""}
+  ${p.goals.length?`<p class="sample" style="margin:-6px 0 14px">${GOAL_FIRST[p.top]?"Det viktigaste målet avgör vilka extrapass du behåller när alla pass inte ryms i veckan.":"Målet sparas, men ändrar inte vilka pass du får."}</p>`:""}
+  <div class="field"><span class="l">Normalt antal gympass per vecka</span><div class="chips">${[null,1,2,3,4,5,6].map(n=>`<button class="chip" data-a="amount" data-v="${n??""}" aria-pressed="${normalNow().n===n}">${n??"Som matchcykeln"}</button>`).join("")}</div><p class="sample" style="margin:0">${normalNow().n===null?"Du får så många pass som matchcykeln ger.":`Högst ${normalNow().n} pass i veckan. När matcherna ligger tätt kan det bli färre.`} En enstaka vecka ändrar du i matchcykeln.</p></div>
+  <div class="field"><span class="l">Dagar du kan träna</span><p style="margin:0">${closedText()} <button class="link" data-a="gymSheet">Ändra</button></p></div>
   <div class="field"><span class="l">Hur mycket vill du att övningarna ska varieras mellan träningsveckorna?</span><div class="chips">${Object.entries(VARY).map(([k,[n]])=>`<button class="chip" data-a="prof" data-v="vary:${k}" aria-pressed="${p.vary===k}">${n}</button>`).join("")}</div><p class="sample" style="margin:0">${VARY[p.vary][1]} Passets syfte och matchcykeln ändras inte.</p></div>
   <details class="field" data-d="len" ${S.lenOpen?"open":""}><summary>Passlängd: ${LEN_TYPES.every(t=>(p.len[t]||"normal")==="normal")?"normal för alla pass":"egna val"}</summary>
    ${LEN_TYPES.map(t=>`<div class="field" style="margin:10px 0 0"><span class="l">${esc(TYPES[t].name)}</span><div class="chips">${Object.entries(LENS).map(([k,n])=>`<button class="chip" data-a="profLen" data-v="${t}:${k}" aria-pressed="${(p.len[t]||"normal")===k}">${n}</button>`).join("")}</div></div>`).join("")}
@@ -799,15 +808,29 @@ SHEETS.gym = () => {
  <p style="font-size:14px;color:var(--mute)">En enstaka dag ändrar du genom att trycka på dagen i matchcykeln.</p>
  <button class="btn pri" style="width:100%" data-a="gymSave">Spara</button>`;
 };
+/* En enskild vecka: ett annat antal pass, eller egna valda pass. */
+SHEETS.week = () => {
+ const {m, c} = S.sheet, st = now().start, normal = GP.normalAt(S.plan.amount, st>m?st:m).n;
+ const list = GP.passesInWeek(m, {...factsOf(S.plan), amount:GP.setWeek(S.plan.amount, m, st, c)}, S.plan.saved), kept = list.filter(x=>x.kept).length;
+ return `<button class="x" data-a="close">Avbryt</button><h3>${weekName(m)}</h3>
+ <p style="margin:0 0 14px;color:var(--mute)">Gäller bara den här veckan. Veckan efter är det som vanligt igen${normal?`, högst ${normal} pass`:""}.</p>
+ ${list.length?`<div class="field"><span class="l">Antal gympass</span><div class="chips"><button class="chip" data-a="weekN" data-v="" aria-pressed="${!c}">Som vanligt</button>${list.map((_,i)=>`<button class="chip" data-a="weekN" data-v="${i+1}" aria-pressed="${c?.n===i+1}">${i+1}</button>`).join("")}</div></div>
+ <div class="field"><span class="l">Eller välj själv vilka pass du vill göra</span>
+ ${list.map(x=>`<label style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hair);font-weight:600"><input type="checkbox" data-a="weekPass" data-v="${x.key}" ${x.kept?"checked":""} ${x.date<st?"disabled":""} style="width:22px;height:22px;flex:none">${md(x)}<span>${esc(TYPES[x.type].name)}<span style="display:block;font-size:13px;color:var(--mute);font-weight:500">${esc(WDL[wdIdx(x.date)])}${x.date<st?", har varit":""}</span></span></label>`).join("")}</div>
+ <p style="font-size:14px;color:var(--mute)">${kept} av ${list.length} pass. Det som matchcykeln ger är det mesta som ryms. Vill du ha ett pass en annan dag trycker du på dagen i matchcykeln.</p>
+ <button class="btn pri" style="width:100%" data-a="weekSave">Spara</button>`:`<p>Det finns inga gympass den här veckan.</p>`}`;
+};
 const wdRule = (acc,i) => acc.weekly.find(w=>w.weekday===i && (!w.to || w.to>=T));
 const choiceName = c => c==="rest" ? "Vila" : `${c} ${({"MD+1":"Tung styrka","MD+2":"Power","MD+3":"Core och rörlighet","MD-4":"Tung styrka","MD-3":"Power","MD-2":"Explosivt","MD-1":"Priming"})[c]}`;
 const choiceChips = (act, date, cur) => `<div class="chips">${[...GP.ROLES,"rest"].map(c=>`<button class="chip" data-a="${act}" data-v="${date}:${c}" aria-pressed="${cur===(c==="rest"?"Vila":c)}">${choiceName(c)}</button>`).join("")}</div>`;
 const canEdit = d => d.date>=now().start && !d.match && d.gym;
 SHEETS.prop = () => {
- const sh = S.sheet, p = sh.p, v = GP.viewProposal(now(), p, sh.i), why = GP.explainProposal(p, v);
+ const sh = S.sheet, p = sh.p, v = GP.viewProposal(now(), p, sh.i), lost = v.days.some(d=>v.before[d.date]?.session && !d.session);
+ const why = sh.mode==="amount" ? (lost ? "Passen närmast matchen behålls först, sedan MD+1 och MD+2. Extrapassen är de första som blir vila." : null)
+  : [GP.explainProposal(p, v), sh.mode==="day" && lost && v.days.some(d=>v.before[d.date]?.session && !d.session && (GP.normalAt(sh.next.amount,d.date).n || GP.weekChoiceAt(sh.next.amount,d.date))) ? "Antalet pass i veckan är begränsat, så ett annat pass blir vila." : ""].filter(Boolean).join(" ");
  const days = v.days, n = Object.keys(v.before).filter(d=>d<=days.at(-1).date).length;
  const end = sh.next.matches.find(m=>m.date===p.cycle.next), many = p.options.length>1;
- return `<h3 style="margin-top:0">${sh.mode==="other"?"Annat förslag":"Ny matchcykel"}</h3>
+ return `<h3 style="margin-top:0">${sh.mode==="other"?"Annat förslag":sh.mode==="amount"?"Så här blir det":"Ny matchcykel"}</h3>
  <p style="margin:0 0 12px">${n?`${n===1?"En dag":`${n} dagar`} ändras`:"Inget ändras"}${end?` fram till matchen mot <b>${esc(end.opponent)}</b>`:""}${v.later?", och senare matchcykler anpassas på samma sätt":""}.${many?` Förslag ${sh.i+1} av ${p.options.length}.`:""}</p>
  ${why?`<div class="note" style="margin-bottom:12px">${esc(why)}</div>`:""}
  <div class="cycle compact">${days.map(d=>{ const b=v.before[d.date], m=sh.next.matches.find(x=>x.date===d.date), gym=GP.isGymAvailable(sh.next.access,d.date), edit=canEdit({date:d.date,match:m,gym}), lock=p.locks[d.date];
@@ -1125,10 +1148,17 @@ function openProp(p, mode){
  if(!p){ toast("Det finns inget annat rimligt förslag just nu."); return; }
  S.sheet={k:"prop", mode, next:S.plan, p, i:0, pick:null}; S.toast=null; renderLayer();
 }
+function tryAmount(amount, msg){
+ const p = GP.proposeAmount(now(), amount), next = {...S.plan, amount};
+ if(p){ openProp(p, "amount"); S.sheet.next = next; renderLayer(); return; }
+ S.plan = next; S.sheet = null; save(); render(); toast(msg || "Sparat. Matchcykeln påverkas inte.");
+}
 function tryAccess(next){
  if(JSON.stringify(next)===JSON.stringify(S.plan.access)){ if(S.sheet.k==="gym") S.sheet=null; renderLayer(); return; }
  change({...S.plan, access:next}, "change", "Sparat. Matchcykeln påverkas inte.");
 }
+/* Ett nytt viktigaste mål kan ändra vilka extrapass som ryms. Spelaren får se det innan det gäller. */
+function goalChanged(){ const r = normalNow(), f = GOAL_FIRST[S.prof.top]; if(r.n!==null && (r.first||"strength")!==(f||"strength")) tryAmount(GP.setNormal(S.plan.amount, now().start, r.n, f), "Målet är sparat. Matchcykeln påverkas inte."); }
 const A = {
  go(v){ S.view=v; S.sheet=null; render(); scrollTo(0,0); },
  role(v){ S.role=v; S.view = v==="tranare"?"laget":"idag"; S.sheet=null; save(); render(); },
@@ -1252,6 +1282,11 @@ const A = {
   else next = GP.setDate(acc, d, v==="1");
   tryAccess(next);
  },
+ amount(v){ const n = v ? +v : null; if(normalNow().n===n) return; tryAmount(GP.setNormal(S.plan.amount, now().start, n, GOAL_FIRST[S.prof.top])); },
+ week(v){ S.sheet={k:"week", m:v, c:GP.weekChoiceAt(S.plan.amount, add(v,6))}; renderLayer(); },
+ weekN(v){ S.sheet.c = v ? {n:+v} : null; renderLayer(); },
+ weekPass(v){ const {m,c}=S.sheet, k=GP.passesInWeek(m, {...factsOf(S.plan), amount:GP.setWeek(S.plan.amount, m, now().start, c)}, S.plan.saved).filter(x=>x.kept).map(x=>x.key); S.sheet.c={only:k.includes(v)?k.filter(x=>x!==v):[...k,v]}; renderLayer(); },
+ weekSave(){ const {m,c}=S.sheet; if(JSON.stringify(c)===JSON.stringify(GP.weekChoiceAt(S.plan.amount, add(m,6)))){ A.close(); return; } tryAmount(GP.setWeek(S.plan.amount, m, now().start, c)); },
  gymSheet(){ S.sheet={k:"gym", access:S.plan.access}; renderLayer(); },
  gymWd(v){ const acc=S.sheet.access, i=+v; S.sheet.access = wdRule(acc,i) ? GP.openWeekday(acc,i,T) : GP.closeWeekday(acc,i,T); renderLayer(); },
  gymSave(){ tryAccess(S.sheet.access); },
@@ -1292,8 +1327,8 @@ const A = {
  },
  testGap(v){ const g=+v, last=S.plan.matches.filter(m=>m.date<=T).sort((a,b)=>a.date<b.date?1:-1)[0]?.date || add(T,-2); const first=add(last,g)>T?add(last,g):add(T,g);
   S.plan.matches=[...S.plan.matches.filter(m=>m.date<=T), ...["IK Norrsken","Redbergslid","Kroppskultur"].map((o,i)=>({id:"g"+i, date:add(first,g*i), opponent:o, little:false}))]; S.plan.saved={}; S.view="plan"; save(); render(); scrollTo(0,0); toast(`Nu är det ${g} dagar mellan matcherna.`); },
- prof(v){ const [k,x]=v.split(":"); S.prof[k]=x; save(); render(); },
- goal(v){ const p=S.prof, i=p.goals.indexOf(v); if(i>=0) p.goals.splice(i,1); else p.goals.push(v); if(!p.goals.includes(p.top)) p.top=p.goals[0]||null; save(); render(); },
+ prof(v){ const [k,x]=v.split(":"); S.prof[k]=x; save(); render(); if(k==="top") goalChanged(); },
+ goal(v){ const p=S.prof, i=p.goals.indexOf(v); if(i>=0) p.goals.splice(i,1); else p.goals.push(v); if(!p.goals.includes(p.top)) p.top=p.goals[0]||null; save(); render(); goalChanged(); },
  profLen(v){ const [t,l]=v.split(":"); S.prof.len={...S.prof.len,[t]:l}; S.lenOpen=true; save(); render(); },
  tweak(v){ const [k,x]=v.split(":"), d=dayOf(S.sheet.date), o=S.tweak[d.date]; S.tweak={...S.tweak,[d.date]:{...(o?.type===d.type?o:{}), type:d.type, [k]:x}}; save(); render(); },
  shares(v){ S.prof.shares = v==="1"; save(); render(); },

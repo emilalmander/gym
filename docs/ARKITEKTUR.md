@@ -155,4 +155,12 @@ Tavlans profil har inte längre position eller fokus. Passen styrs av erfarenhet
 `LEN` i `demo/tavlan/index.html` säger vad Kort behåller och Långt lägger till per passtyp, och `varied()` byter övningar
 mellan veckorna med samma frö per vecka (`seededRandom` och `VARIATION` ur `src/lib/variation.ts`), inom samma rörelse,
 kategori och belastning. Längd och utrustning för ett enskilt pass sparas i `S.tweak` och rör aldrig profilen.
-Utvecklingsmålen sparas men används inte än. Den riktiga appens profil, `focus.ts` och `suggest.ts` är oförändrade.
+Den riktiga appens profil, `focus.ts` och `suggest.ts` är oförändrade.
+
+### Antal pass per vecka
+
+`src/lib/training-amount.ts` håller normalt antal pass per vecka och val för en enskild vecka. Antalet är ett tak som
+`showPlan` lägger på den färdiga matchcykeln: de minst viktiga passen blir vila, övriga ligger kvar på sina dagar.
+Ordningen är MD-1, MD-2, MD+1, MD+2, sedan extrapassen, där det viktigaste utvecklingsmålet avgör vilket som går först.
+Varje val gäller från ett datum, så dagar som har varit ändras inte. Ett pass som spelaren själv lägger till på en ledig
+dag räknas utöver taket (`SavedCycle.added`). Utan val är matchcykeln exakt som förut. Används bara i Tavlan än så länge.

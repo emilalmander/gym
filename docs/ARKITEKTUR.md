@@ -150,3 +150,9 @@ dagens (eller "Extra" en dag utan gympass) och passtypen följer kategorin
   spelare, inte efter att man lämnat, aldrig till någon utanför gruppen).
 - `scripts/e2e-smoke.mjs` – 22 steg i iPhone 13-vy från nytt konto till radering, inklusive
   loggning utan nät, egna pass, tränarens delade pass och tränarens vy.
+
+Tavlans profil har inte längre position eller fokus. Passen styrs av erfarenhet, utrustning, variation och passlängd.
+`LEN` i `demo/tavlan/index.html` säger vad Kort behåller och Långt lägger till per passtyp, och `varied()` byter övningar
+mellan veckorna med samma frö per vecka (`seededRandom` och `VARIATION` ur `src/lib/variation.ts`), inom samma rörelse,
+kategori och belastning. Längd och utrustning för ett enskilt pass sparas i `S.tweak` och rör aldrig profilen.
+Utvecklingsmålen sparas men används inte än. Den riktiga appens profil, `focus.ts` och `suggest.ts` är oförändrade.

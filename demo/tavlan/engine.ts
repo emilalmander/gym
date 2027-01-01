@@ -3,3 +3,4 @@ export { closeWeekday, isGymAvailable, openWeekday, setDate, weeklyRuleFor } fro
 export {
   approveShown, canPlan, changeDay, cycleAt, explainProposal, keepShown, moveMissed, otherProposals, proposeChange, savedWith, showPlan, viewProposal, ROLES,
 } from "@/lib/cycle-choice";
+export { seededRandom, VARIATION } from "@/lib/variation";

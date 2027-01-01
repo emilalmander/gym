@@ -433,6 +433,17 @@ export function moveMissed(now: Now, from: string, to: string): Proposal | null 
   return { facts: now.facts, saved: now.saved, cycle, options: [{ ...shown, [to]: day }], locks, start: now.start, added: now.saved[cycle.key]?.added };
 }
 
+/** Byt ett extrapass mot vila. Övriga dagar ligger kvar, och passet läggs inte in någon annan dag. */
+export function restInstead(now: Now, date: string): Proposal | null {
+  const cycle = cycleAt(now.facts, date);
+  if (!canPlan(cycle) || date < now.start) return null;
+  const all = between(cycle);
+  const days = Object.fromEntries(showPlan(all[0], all.length, now.facts, now.saved).map((d) => [d.date, planned(d)]));
+  if (!DAY_TYPES[days[date].type].session) return null;
+  const locks: Record<string, Choice> = { ...now.saved[cycle.key]?.locks, [date]: "rest" };
+  return { facts: now.facts, saved: now.saved, cycle, options: [{ ...days, [date]: restDay(true) }], locks, start: now.start, added: now.saved[cycle.key]?.added?.filter((d) => d !== date) };
+}
+
 const WEEKDAYS = ["måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"];
 
 /** En kort förklaring till förslaget, eller null när inget särskilt styr. */

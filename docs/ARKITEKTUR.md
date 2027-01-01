@@ -181,3 +181,15 @@ dokumentet. Rörlighet kan läggas till för hand på en dag i båda profilerna 
 I Tavlan har varje övning i dagens pass Justera, Byt och tärning, med samma rader (`editRows`) som i Mina pass. Ändringarna
 sparas i `S.dayEdit` för den dagen och gäller så länge passtypen är densamma. Andra dagar, profilen och övningsurvalet
 påverkas inte. Extrapass ligger i `S.extra`, skilt från matchcykeln och Atletens vecka, och räknas inte in i veckans antal.
+
+### Personlig tränare (Tavlan)
+
+`src/lib/coach.ts` läser hälsokollen och de loggade passen. Varje funktion svarar med det den ser, eller `null` när underlaget är för litet. Den ändrar aldrig något.
+
+- **Tröghet:** minst tre av de fem senaste dagarna måste vara låga. Med minst 14 tidigare svar på fyra veckor jämförs svaren med spelarens egen nivå, annars gäller en fast gräns. En enskild dag ger bara små ändringar: en låg fråga ger en rep mer i reserv, två eller fler ger även en fjärdedel färre set (tidigare halverades passet).
+- **Insikter:** vila eller lättare pass och mönster efter en passtyp (båda profilerna). Antal pass, bortglömd prioritering och övning som står still (bara Atlet).
+- **Visning:** högst ett förslag, under dagens pass, med vad appen ser, varför, förslaget och valen ja, justera och nej. Efter ett svar är det tyst i tre dagar, och samma förslag väntar 7 dagar (vila) eller 21 dagar (övriga).
+- **Idrottare:** bara extrapass (MD+3, MD-4, MD-3) kan bytas mot vila (`restInstead` i `cycle-choice.ts`). Passet flyttas inte till en annan dag.
+- **Utveckling:** "Vad tränaren ser" skiljer på det som är loggat och appens tolkning.
+
+Gränserna är startvärden och ligger överst i `coach.ts`. Läget sparas i `S.trainer` (`snooze`, `last`, `met`, `ease`, `swap`).

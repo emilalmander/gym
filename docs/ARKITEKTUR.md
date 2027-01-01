@@ -193,3 +193,12 @@ påverkas inte. Extrapass ligger i `S.extra`, skilt från matchcykeln och Atlete
 - **Utveckling:** "Vad tränaren ser" skiljer på det som är loggat och appens tolkning.
 
 Gränserna är startvärden och ligger överst i `coach.ts`. Läget sparas i `S.trainer` (`snooze`, `last`, `met`, `ease`, `swap`).
+
+### Anteckningar, volym, påminnelser och delning (Tavlan)
+
+- **Historik:** passets anteckning sparas som `note` i historiken och går att ändra i efterhand. Den delas aldrig. Alla pass går att öppna.
+- **Volym:** `weekVolume` räknar klara set och kilo × reps per vecka. `volumeJump` kräver två veckor i rad klart över de fyra före.
+- **Frågan om hur träningen känns:** bara Atlet, minst tre veckor och sex pass mellan gångerna (`askFeeling`). "För lätt" och "för tung" ger ett förslag att godkänna.
+- **Omplanering:** är hälsokollen låg över tid (`wellTrend`) föreslår appen först att det missade passet släpps.
+- **Delningslänk:** `src/lib/share-pass.ts` lägger hela passet i länken och kontrollerar allt vid inläsning. Anteckningen följer inte med. Den riktiga appen ska i stället spara en kopia och ge en kort länk.
+- **Extern tränare och påminnelser** är simulerade. Den riktiga appen behöver läsrättigheter per mottagare, möjlighet att återkalla dem och notiser.

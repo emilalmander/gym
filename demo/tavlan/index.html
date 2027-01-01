@@ -105,6 +105,8 @@ h2 small{font:500 14px Archivo;text-transform:none;color:var(--mute)}
 .box{border:2px solid var(--line);border-radius:8px;padding:16px}
 .box.soft{border-color:var(--hair)}
 .trn{margin-top:14px}.trn h3{font-size:19px;margin:10px 0 6px;line-height:1.2}.trn p{margin:0 0 8px;font-size:15px}.trn .trm{margin:10px 0 0}.trb{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.histb{width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;color:inherit;font:inherit;cursor:pointer}.hb b,.hb>span{display:block}.hb>span{font-size:14px;color:var(--mute)}
+.bars.vol .bar{grid-template-columns:64px minmax(0,1fr) 96px}.bars.vol em small{display:block;font-weight:500;font-size:12px;color:var(--mute)}.inj.rem{border-color:var(--blue)}
 .trv{display:grid;border-top:1px solid var(--hair)}.trv>div{display:grid;gap:2px;padding:12px 0;border-bottom:1px solid var(--hair)}.trv em{font-style:normal;color:var(--mute)}
 .card{display:block;width:100%;text-align:left;border:2px solid var(--hair);background:var(--bg);border-radius:8px;padding:14px 16px}
 .card:hover{border-color:var(--line)}
@@ -510,6 +512,8 @@ function seedHistory(T, plan){
  days.forEach((d,i)=>{
   if(i%7===5) return;
   const items = d.type==="heavy" ? [{slug:"knaboj-skivstang", sets:[{kg:62.5 + 2.5*(w++) - (w===4?2.5:0), reps:5, done:true}]}] : [];
+  if(items.length){ items[0].sets = [1,2,3].map(()=>({...items[0].sets[0]})); for(const [slug,kg] of [["marklyft-trapbar",80],["banpress",40]]) if(ex(slug)) items.push({slug, sets:[1,2,3].map(()=>({kg:kg+2.5*Math.floor(w/2), reps:5, done:true}))}); }
+  else for(const s of TPL[d.type]?.slots||[]){ const e = (s.pref||[]).map(ex).find(Boolean); if(e) items.push({slug:e.slug, sets:Array.from({length:s.s},()=>({kg:0, reps:5, done:true}))}); }
   h.push({id:"h"+(k++), date:d.date, type:d.type, label:d.label, title:TYPES[d.type].name, rpe:d.type==="heavy"?8:d.type==="power"?7:5, min:{heavy:42,power:24,explosive:16,priming:11,extra:15}[d.type]||20, items});
  });
  return h;
@@ -555,6 +559,8 @@ const S = {
  dayEdit: st.get("dayEdit", {}), extra: st.get("extra", []),
  ath: st.get("ath", null),
  trainer: st.get("trainer", null) || {snooze:{}, last:null, met:false, ease:null, swap:null},
+ remind: st.get("remind", null) || {on:false, time:"16:00"},
+ ext: st.get("ext", null) || {name:"", what:["pass"], since:null},
  health: st.get("health", null) || seedHealth(T),
  inj: st.get("inj", null) || seedInj(T),
  rehab: st.get("rehab", null) || seedRehab(T),
@@ -566,7 +572,7 @@ const S = {
  sheet: null, bankCat: "styrka", bankQ: "", passTab: "mina", sel: null, rest: null, toast: null
 };
 if(!S.plan.team) S.plan.team = {};
-const save = () => { for(const k of ["role","plan","prof","tweak","dayEdit","extra","ath","trainer","health","inj","rehab","hist","mine","coach","active"]) st.set(k, S[k]); };
+const save = () => { for(const k of ["role","plan","prof","tweak","dayEdit","extra","ath","trainer","remind","ext","health","inj","rehab","hist","mine","coach","active"]) st.set(k, S[k]); };
 const $ = id => document.getElementById(id);
 const md = (d, big) => `<span class="md t-${d.type}"${big?' style="height:34px;min-width:70px;font-size:18px"':''}>${esc(d.label||"–")}</span>`;
 isAth = () => S.prof.user==="atlet" && !!S.ath && S.role==="spelare";
@@ -615,7 +621,7 @@ const CAT_OF = {heavy:"styrka",compensation:"styrka",strength:"styrka",power:"po
 const extrasOn = d => S.extra.filter(x=>x.date===d);
 const extraDone = x => S.hist.some(h=>h.xid===x.id);
 function nextSessionDay(){ return planDays(T, add(T,14)).find(d => d.session); }
-const VIEWS = {};
+const VIEWS = {}, SHEETS = {};
 
 /* ---------- PERSONLIG TRÄNARE (src/lib/coach.ts) ----------
    Högst ett förslag i taget. Efter ett svar är det tyst i tre dagar, och samma förslag väntar minst två veckor. */
@@ -637,6 +643,13 @@ function swapTo(slug){
 const easeTo = () => add(T,3);
 /* Varje insikt: vad appen ser, varför den föreslår något, förslaget och valen. */
 const INSIGHTS = {
+ feel(){
+  const f = S.trainer.feel; if(!isAth() || !f || f==="ok") return null; const n = S.ath.n;
+  const light = ()=>{ S.trainer.ease = {from:T, to:easeTo()}; return "Passen är lättare i fyra dagar."; }, set = k => ()=>{ S.ath.n = k; return "Det nya antalet gäller veckor du inte har godkänt än."; };
+  const long = ()=>{ S.prof.len = {...S.prof.len, strength:"langt"}; return "Styrkepassen är långa tills du ändrar det i profilen."; };
+  if(f==="hard") return {title:"Då gör vi det lite lättare", see:"Du har svarat att träningen känns för tung.", why:"Det är bättre med en mängd som håller över tid.", what:n>1?`Planera ${n-1} pass per vecka i stället för ${n}.`:"Lättare pass i fyra dagar.", yes:n>1?[`Planera ${n-1} pass`, set(n-1)]:["Gör passen lättare", light], alt:n>1?["Lättare pass i fyra dagar", light]:null};
+  return {title:"Redo för lite mer?", see:"Du har svarat att träningen känns för lätt.", why:"Lite mer träning kan ge dig en ny utmaning. Ta ett steg i taget.", what:n<6?`Planera ${n+1} pass per vecka i stället för ${n}.`:"Kör den långa varianten av styrkepassen.", yes:n<6?[`Planera ${n+1} pass`, set(n+1)]:["Längre styrkepass", long], alt:n<6?["Längre styrkepass i stället", long]:null};
+ },
  rest(){
   const w = GP.wellTrend(S.health, T); if(!w.low || S.trainer.ease?.to>=T) return null;
   const n = now(), extra = isAth() ? null : planDays(n.start, add(T,4)).find(d=>d.session && ["MD+3","MD-4","MD-3"].includes(d.label) && GP.restInstead(n,d.date));
@@ -647,6 +660,11 @@ const INSIGHTS = {
     yes:["Byt mot vila", ()=>{ S.plan = {...S.plan, saved:GP.savedWith(GP.restInstead(now(),extra.date), 0, true)}; return `Nu är det vila ${day}.`; }], alt:["Lättare pass i stället", light]}
    : {personal:w.personal, days:7, title:"Kanske behöver du ta det lite lugnare", see, why:"Några lättare pass ger dig tid att återhämta dig utan att du tappar rutinen.", what:"Lättare pass i fyra dagar, med färre set och mer i reserv.",
     yes:["Gör passen lättare", light], alt:["Ändra dagarna själv", ()=>{ if(isAth()) openWeek(monday(T)); else A.go("plan"); return null; }]};
+ },
+ volume(){
+  if(!isAth() || S.trainer.ease?.to>=T) return null; const v = GP.volumeJump(workOf(), T); if(!v) return null;
+  return {title:"Träningen har ökat snabbt", see:`De två senaste veckorna har du gjort omkring ${v.now} set per vecka. Veckorna före var det ungefär ${v.before}.`, why:"Det kan vara precis vad du vill. En kort lugnare period hjälper kroppen att hinna med.", what:"Lättare pass i fyra dagar.",
+   yes:["Gör passen lättare", ()=>{ S.trainer.ease = {from:T, to:easeTo()}; return "Passen är lättare i fyra dagar."; }], alt:["Ändra dagarna själv", ()=>{ openWeek(monday(T)); return null; }]};
  },
  pattern(){
   const p = pattern(); if(!p || (S.prof.len[p.type]||"normal")==="kort") return null;
@@ -674,18 +692,23 @@ const INSIGHTS = {
  }
 };
 function insight(){
- const t = S.trainer; if(S.role!=="spelare" || t.last && diff(t.last,T)<3) return null;
- for(const k of ["rest","often","balance","lift","pattern"]){ if(t.snooze[k]>T) continue; const x = INSIGHTS[k](); if(x) return {...x, k}; }
+ const t = S.trainer; if(t.feel && t.feel!=="ok"){ const x = INSIGHTS.feel(); if(x) return {...x, k:"feel"}; }
+ if(S.role!=="spelare" || t.last && diff(t.last,T)<3) return null;
+ for(const k of ["rest","volume","often","balance","lift","pattern"]){ if(t.snooze[k]>T) continue; const x = INSIGHTS[k](); if(x) return {...x, k}; }
  return null;
 }
+const asks = () => isAth() && !(S.trainer.last && diff(S.trainer.last,T)<3) && GP.askFeeling(ownHist().map(h=>h.date), S.ath.from, S.trainer.asked||null, T);
 function trainerBox(){
  const x = insight(), e = S.trainer.ease;
+ if(!x && asks()) return `<section class="box soft trn" aria-label="Fråga från din tränare"><span class="tag">Din tränare</span><h3>Hur känns träningen just nu?</h3><p>Tänk på de senaste veckorna, inte bara på idag.</p>
+ <div class="trb"><button class="btn sm" data-a="trFeel" data-v="easy">För lätt</button><button class="btn sm" data-a="trFeel" data-v="ok">Lagom</button><button class="btn sm" data-a="trFeel" data-v="hard">För tung</button><button class="btn sm ghost" data-a="trFeel" data-v="">Hoppa över</button></div></section>`;
  if(!x) return e && e.to>=T ? `<p class="sample" style="margin-top:12px">Lättare pass till och med ${esc(fmt(e.to,{weekday:"long",day:"numeric",month:"long"}))}. <button class="link" style="font-size:inherit" data-a="trStop" data-v="ease">Avsluta nu</button></p>` : "";
  return `<section class="box soft trn" aria-label="Förslag från din tränare"><span class="tag">Din tränare</span>${x.personal&&!S.trainer.met?`<p class="trm"><b>Din träning blir alltmer individuell!</b> Appen har nu tillräckligt många svar för att jämföra med hur just du brukar må.</p>`:""}
  <h3>${esc(x.title)}</h3><p>${esc(x.see)}</p><p>${esc(x.why)}</p><p><b>Förslag:</b> ${esc(x.what)}</p>
  <div class="trb"><button class="btn sm ink" data-a="trAns" data-v="yes">${esc(x.yes[0])}</button>${x.alt?`<button class="btn sm" data-a="trAns" data-v="alt">${esc(x.alt[0])}</button>`:""}<button class="btn sm ghost" data-a="trAns" data-v="no">Nej tack</button></div></section>`;
 }
 /* Utveckling: det du har uppgett till vänster, appens tolkning under. */
+const volText = () => { const w = GP.weekVolume(workOf(),T,4).slice(0,3); return `${w.map(x=>x.sets).join(", ")} klara set de tre senaste hela veckorna.`; };
 function trainerView(){
  const n = range(add(T,-27),T).filter(d=>GP.dayScore(S.health[d])!==null).length, w = GP.wellTrend(S.health,T), p = pattern(), f = weekCounts(), lifts = liftTrends(), t = S.trainer;
  const mix = {}; for(const h of ownHist()) if(h.date>add(T,-28)) mix[typeOf(h)] = (mix[typeOf(h)]||0)+1;
@@ -694,6 +717,7 @@ function trainerView(){
   ["Hur du mår", `Du har svarat ${n} av de senaste 28 dagarna.`, n<5 ? "För få svar för att säga något än." : w.low ? "De senaste dagarna ligger lägre än vanligt." : p ? `Inget som sticker ut just nu, men dagen efter ${passName(p.type)} är ofta lite tyngre.` : "Inget som sticker ut just nu."],
   ["Hur ofta du tränar", `${tot} loggade pass på fyra veckor.`, normalN()==null ? "Antalet följer matchcykeln." : f ? `Det är ${f.suggest<normalN()?"färre":"fler"} än de ${normalN()} i veckan som du har valt.` : isAth() && diff(S.ath.from,T)<21 ? "Appen jämför med planen när det har gått tre hela veckor." : `Inget tydligt avsteg från de ${normalN()} i veckan som du har valt.`],
   ["Fördelning", top.length ? top.map(([k,v])=>`${TYPES[k].name} ${v}`).join(", ")+"." : "Inga loggade pass på fyra veckor.", tot<8 ? "För få pass för att bedöma balansen än." : top[0][1]/tot>.6 ? `Mest ${passName(top[0][0])}.` : "Ganska jämnt fördelat."],
+  ["Volym", volText(), GP.volumeJump(workOf(),T) ? "Klart mer än veckorna före." : "Ingen snabb ökning."],
   ...(lifts.length ? lifts.slice(0,3).map(l=>[ex(l.slug).name, `Från ${kg(l.from.kg)} × ${l.from.reps} till ${kg(l.to.kg)} × ${l.to.reps} på ${l.weeks} veckor.`, l.kind==="up" ? "Du ser ut att ha blivit starkare." : "Vikten har legat still. Det behöver inte betyda att du gör det."]) : [["Styrka","Appen jämför vikter och reps i samma övning.","För få set med vikt för att se en utveckling än."]])];
  return `<h2>Vad tränaren ser <small>Det du har loggat, och under det appens tolkning</small></h2><div class="trv">${rows.map(([a,b,c])=>`<div><b>${esc(a)}</b><span>${esc(b)}</span><em>${esc(c)}</em></div>`).join("")}</div>
  ${t.ease?.to>=T?`<p class="sample">Lättare pass till och med ${esc(fmt(t.ease.to,{day:"numeric",month:"long"}))}. <button class="link" style="font-size:inherit" data-a="trStop" data-v="ease">Avsluta nu</button></p>`:""}${isAth()&&t.swap?.to>=T?`<p class="sample">${esc(ex(t.swap.slug).name)} är utbytt mot ${esc(ex(t.swap.by).name.toLowerCase())} till och med ${esc(fmt(t.swap.to,{day:"numeric",month:"long"}))}. <button class="link" style="font-size:inherit" data-a="trStop" data-v="swap">Ångra bytet</button></p>`:""}
@@ -733,7 +757,7 @@ VIEWS.idag = () => {
   <div class="side">${side}</div>
  </section>
  ${mobToday()}${extraToday()}
- ${trainerBox()}
+ ${remindLine()}${trainerBox()}
  ${rehabBlock()}
  ${injNudge()}
  ${healthBlock()}
@@ -796,6 +820,8 @@ function athDays(a, b){
 }
 const isMissed = d => d.ok && d.session && d.date<T && monday(d.date)===monday(T) && !loggedOn(d.date).length && !S.ath.weeks[monday(T)].skip?.[d.date];
 function missedBox(d){
+ if(GP.wellTrend(S.health,T).low) return `<div class="box soft" style="margin:14px 0"><b>${esc(TYPES[d.type].name)} i ${esc(WDL[wdIdx(d.date)].toLowerCase())}s är inte loggat</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Du har svarat lågt i hälsokollen flera dagar. Därför föreslår appen att du släpper passet och låter resten av veckan vara som den är.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="athSkip" data-v="${d.date}">Räkna som missat</button><button class="btn sm ghost" data-a="athReplan" data-v="${d.date}">Planera om ändå</button></div></div>`;
  return `<div class="box soft" style="margin:14px 0"><b>${esc(TYPES[d.type].name)} i ${esc(WDL[wdIdx(d.date)].toLowerCase())}s är inte loggat</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Du behöver inte ta igen det. Vill du kan appen föreslå en ny plan för resten av veckan.</p>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-a="athReplan" data-v="${d.date}">Planera om veckan</button><button class="btn sm ghost" data-a="athSkip" data-v="${d.date}">Räkna som missat</button></div></div>`;
 }
@@ -826,7 +852,7 @@ function athToday(d, side, greet){
   <div class="side">${side}</div>
  </section>
  ${mobToday()}${extraToday()}
- ${trainerBox()}
+ ${remindLine()}${trainerBox()}
  ${miss.length?missedBox(miss.at(-1)):""}
  ${T>=S.ath.review?`<div class="box soft" style="margin-top:14px"><b>Stämmer målen fortfarande?</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Det har gått sju veckor sedan du valde dem.</p><div style="display:flex;gap:8px"><button class="btn sm" data-a="go" data-v="lag">Se över målen</button><button class="btn sm ghost" data-a="athReviewed">De stämmer</button></div></div>`:""}
  ${rehabBlock()}
@@ -937,6 +963,7 @@ VIEWS.pass = () => {
  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
   <div class="seg"><button data-a="passTab" data-v="mina" aria-pressed="${S.passTab==="mina"}">Mina (${S.mine.length})</button><button data-a="passTab" data-v="tranare" aria-pressed="${S.passTab==="tranare"}">Från tränaren (${sh.length})</button></div>
   <button class="btn pri sm" data-a="newPass" style="margin-left:auto">+ Nytt pass</button></div>
+ <p style="margin:12px 0 0"><button class="link" data-a="impOpen">Öppna delat pass</button></p>
  <div class="grid2" style="margin-top:16px">${list.length ? list.map(p=>passCard(p, S.passTab==="mina"?"mine":"coach")).join("") : `<div class="empty">${S.passTab==="mina"?"Inga sparade pass än. Bygg ett med övningar från banken.":"Inga pass från tränaren än."}</div>`}</div>`;
 };
 VIEWS.lagpass = () => `<h1>Lagets pass</h1><p class="lead">Gör pass och dela dem med hela laget eller enskilda spelare. Spelarna kan ändra övningar för sin egen del.</p>
@@ -977,10 +1004,65 @@ VIEWS.utveckling = () => {
  <h2>Knäböj med skivstång <small>bästa set per vecka</small></h2>
  <div class="fig" id="fig" data-pts='${esc(JSON.stringify(sq))}'><svg id="chart" role="img" aria-label="Graf över bästa set i knäböj"></svg></div>
  ${trainerView()}
+ <h2>Volym per vecka <small>klara set, och lyfta kilo i övningar med vikt</small></h2>${volBars()}
  <div class="grid2"><div><h2>Pass per vecka</h2><div class="bars">${wk.map(w=>`<div class="bar"><span>${esc(fmt(w.m))}</span><i style="width:${w.n/mxw*100}%;--c:var(--blue)"></i><em>${w.n}</em></div>`).join("")}</div></div>
  <div><h2>${isAth()?"Pass per passtyp":"Pass per MD-dag"}</h2><div class="bars">${isAth()?athBars():per.map(p=>`<div class="bar"><span class="md t-${ty[p.l]}">${p.l}</span><i style="width:${p.n/mx*100}%;--c:var(--ink)"></i><em>${p.n}</em></div>`).join("")}</div>
- <h2>Senaste pass</h2>${S.hist.slice(-5).reverse().map(h=>`<div class="it hist"><span class="md t-${h.type}">${esc(isAth()&&passOf(h)?TYPES[passOf(h)].short:h.label)}</span><div><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10</span></div><span></span></div>`).join("")}</div></div>
+ <h2>${S.histAll?"Alla pass":"Senaste pass"}</h2>${histList()}</div></div>
  <p class="sample">Historiken är exempeldata för demon. Dina egna loggade pass läggs till här.</p>`;
+};
+/* Hela historiken. Ett tryck visar vad som loggades och anteckningen. */
+const histRow = h => `<button class="it hist histb" data-a="logOpen" data-v="${h.id}"><span class="md t-${h.type}">${esc(isAth()&&passOf(h)?TYPES[passOf(h)].short:h.label)}</span><span class="hb"><b>${esc(h.title)}</b><span>${esc(fmt(h.date,{weekday:"short",day:"numeric",month:"short"}))} · ansträngning ${h.rpe}/10${h.note?" · anteckning":""}</span></span><span aria-hidden="true">›</span></button>`;
+function histList(){
+ const all = [...S.hist].sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0); let mon = "";
+ if(!all.length) return `<div class="empty">Inga loggade pass än.</div>`;
+ return (S.histAll?all:all.slice(0,5)).map(h=>{ const m = fmt(h.date,{month:"long",year:"numeric"}), head = S.histAll && m!==mon ? `<div class="grp">${esc(m[0].toUpperCase()+m.slice(1))}</div>` : ""; mon = m; return head+histRow(h); }).join("")
+  + (all.length>5 ? `<p><button class="link" data-a="histAll">${S.histAll?"Visa färre":`Visa alla ${all.length} pass`}</button></p>` : "");
+}
+const workOf = () => S.hist.map(h=>{ const s = h.items.flatMap(i=>i.sets.filter(x=>x.done)); return {date:h.date, sets:s.length, kg:s.reduce((a,x)=>a+x.kg*x.reps,0)}; });
+const kgs = n => Math.round(n).toLocaleString("sv-SE")+" kg";
+function volBars(){ const w = GP.weekVolume(workOf(), T, 8), mx = Math.max(1,...w.map(x=>x.sets)); return `<div class="bars vol">${w.map((x,i)=>`<div class="bar"><span>${i===7?"Nu":esc(fmt(x.monday))}</span><i style="width:${x.sets/mx*100}%;--c:var(--blue)"></i><em>${x.sets} set<small>${x.kg?kgs(x.kg):"–"}</small></em></div>`).join("")}</div>`; }
+SHEETS.log = () => {
+ const h = S.hist.find(x=>x.id===S.sheet.id);
+ return `<button class="x" data-a="close">Stäng</button><div style="margin-top:16px"><span class="md t-${h.type}">${esc(isAth()&&passOf(h)?TYPES[passOf(h)].short:h.label)}</span></div><h3>${esc(h.title)}</h3>
+ <p style="margin:0;color:var(--mute)">${esc(fmt(h.date,{weekday:"long",day:"numeric",month:"long"}))} · ${h.min} min · ansträngning ${h.rpe}/10</p>
+ <div class="field" style="margin-top:16px"><label for="lno">Anteckning <small style="color:var(--mute);font-weight:500">bara du ser den</small></label><textarea class="in" id="lno" data-i="lnote" maxlength="500" placeholder="Frivilligt">${esc(h.note||"")}</textarea></div>
+ <h2>Det du gjorde</h2>${h.items.map(i=>{ const d = i.sets.filter(s=>s.done), e = ex(i.slug); return `<div class="it" style="grid-template-columns:1fr"><div><b>${esc(e?.name||i.slug)}</b><span>${d.length ? esc(d.map(s=>`${s.kg?kg(s.kg)+" × ":""}${s.reps}${e?.unit==="sek"?" s":e?.unit==="min"?" min":""}`).join(", ")) : "Inga klara set"}</span></div></div>`; }).join("") || `<p>Inga övningar är sparade för det här passet.</p>`}`;
+};
+/* Dela pass. I demon ligger hela passet i länken. Den riktiga appen får en kort länk. */
+const TAVLA = "https://claude.ai/artifact/SUzPMDpYXJBb7PLjLJZxwh";
+SHEETS.link = () => { const p = S.sheet.pass; return `<button class="x" data-a="${S.sheet.prev?"sheet":"close"}" data-v="back">${S.sheet.prev?"Tillbaka":"Stäng"}</button><h3>Dela ${esc(p.name||"passet")}</h3>
+ <p style="margin:0 0 14px;color:var(--mute)">Den som får länken får en egen kopia. Ändrar någon av er passet påverkas inte den andra. Din anteckning följer inte med.</p>
+ <textarea class="in" id="lnk" readonly rows="4" aria-label="Delningslänk" style="font-size:13px;word-break:break-all">${esc(GP.sharePass(TAVLA, p))}</textarea>
+ <div style="display:grid;gap:8px;margin-top:12px"><button class="btn pri" data-a="linkCopy">Kopiera länken</button><button class="btn" data-a="linkTry">Se vad mottagaren får</button></div>
+ <div class="note" style="margin-top:14px">I demon klistrar mottagaren in länken under Mina pass, ”Öppna delat pass”. I den riktiga appen blir länken kort och öppnas direkt.</div>`; };
+SHEETS.imp = () => { const p = S.sheet.pass; return p ? `<button class="x" data-a="close">Stäng</button><p style="margin:16px 0 0"><span class="tag">Delat med dig</span></p><h3>${esc(p.name)}</h3>
+ <p style="margin:0 0 8px;color:var(--mute)">${esc(cat(p.category).name)} · ${p.items.length} ${p.items.length===1?"övning":"övningar"}</p>
+ ${p.items.map((it,i)=>`<div class="it"><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}</span></div></div>`).join("")}
+ <button class="btn pri" style="width:100%;margin-top:14px" data-a="impSave">Spara i Mina pass</button>`
+ : `<button class="x" data-a="close">Avbryt</button><h3>Öppna delat pass</h3><div class="field"><label for="impt">Klistra in länken du har fått</label><textarea class="in" id="impt" data-i="imp" rows="4">${esc(S.sheet.text||"")}</textarea></div>${S.sheet.err?`<div class="note" style="margin-bottom:12px">${esc(S.sheet.err)}</div>`:""}<button class="btn pri" style="width:100%" data-a="impRead">Visa passet</button>`; };
+/* Påminnelse om dagens planerade pass. */
+function remindLine(){
+ const r = S.remind, s = dayOf(T).session && !loggedOn(T).length, x = extrasOn(T).some(e=>!extraDone(e)), m = mobStore()[T] && !mobDone(T); if(!r.on || S.active || !(s||x||m)) return "";
+ return nowHM()>=r.time ? `<div class="inj rem"><div><b>Påminnelse</b><span>${s?"Dagens pass väntar.":"Du har ett pass kvar idag."} Hinner du inte är det helt okej.</span></div></div>` : `<p class="sample" style="margin-top:12px">Du blir påmind kl ${esc(r.time)}.</p>`;
+}
+const remindField = () => `<div class="field"><span class="l">Påminnelse om planerade pass</span><div class="chips"><button class="chip" data-a="remind" data-v="0" aria-pressed="${!S.remind.on}">Av</button><button class="chip" data-a="remind" data-v="1" aria-pressed="${S.remind.on}">På</button></div>${S.remind.on?`<label class="remind" style="margin-top:8px">Klockan <input type="time" class="in" data-i="rtime" value="${esc(S.remind.time)}"></label>`:""}<p class="sample" style="margin:0">Bara dagar med ett pass som inte är loggat. I demon visas påminnelsen på startsidan. Den riktiga appen ska skicka en notis.</p></div>`;
+/* Delning av statistik med en tränare utanför appen. Bara siffror, aldrig anteckningar eller hälsa. */
+const EXT = {pass:"Antal pass och frekvens", lift:"Styrkeutveckling", vol:"Volym"};
+function extBox(){
+ const x = S.ext, who = x.name.trim();
+ return `<div class="box"><span class="tag">Extern tränare</span><h3 style="font-size:19px;margin:10px 0 6px">Dela din statistik</h3>
+ ${x.since ? `<p style="margin:0 0 4px"><b>${esc(who)}</b> ser sedan ${esc(fmt(x.since,{day:"numeric",month:"long"}))}:</p><p style="margin:0 0 12px;color:var(--mute)">${x.what.map(k=>EXT[k]).join(", ")}</p>`
+ : `<p style="margin:0 0 12px;color:var(--mute);font-size:14px">Har du en egen tränare kan du låta hen följa utvalda siffror. Tränaren kan inte ändra något i appen.</p><div class="field"><label for="exn">Vem?</label><input class="in" id="exn" data-i="extname" value="${esc(x.name)}" maxlength="40" placeholder="Tränarens namn"></div>`}
+ <div class="field"><span class="l">Vad vill du dela?</span>${chipRow("extWhat", Object.entries(EXT), k=>x.what.includes(k))}</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">${x.since?`<button class="btn sm" data-a="sheet" data-v="ext">Se vad tränaren ser</button><button class="btn sm ghost" data-a="extStop">Sluta dela</button>`:`<button class="btn sm ink" data-a="extStart">Börja dela</button><button class="btn sm ghost" data-a="sheet" data-v="ext">Förhandsvisa</button>`}</div>
+ <p class="sample" style="margin:12px 0 0">Anteckningar, hälsokoll, skador och rehab delas aldrig. I demon skickas ingenting.</p></div>`;
+}
+SHEETS.ext = () => {
+ const w = S.ext.what, wk = [3,2,1,0].map(i=>{ const m = add(monday(T),-7*i); return [m, S.hist.filter(h=>!h.mob && monday(h.date)===m).length]; }), v = GP.weekVolume(workOf(),T,4), l = liftTrends();
+ return `<button class="x" data-a="close">Stäng</button><h3>Det tränaren ser</h3><p style="margin:0;color:var(--mute)">${esc(S.prof.name)}, de senaste fyra veckorna. Bara läsning.</p>
+ ${w.includes("pass")?`<h2>Pass per vecka</h2>${wk.map(([m,n])=>`<div class="it" style="grid-template-columns:1fr auto"><span>Veckan från ${esc(fmt(m))}</span><b>${n} pass</b></div>`).join("")}`:""}
+ ${w.includes("lift")?`<h2>Styrkeutveckling</h2>${l.map(x=>`<div class="it" style="grid-template-columns:1fr auto"><span>${esc(ex(x.slug).name)}</span><b>${kg(x.from.kg)} till ${kg(x.to.kg)}</b></div>`).join("")||"<p>För få loggade set med vikt än.</p>"}`:""}
+ ${w.includes("vol")?`<h2>Volym per vecka</h2>${v.map(x=>`<div class="it" style="grid-template-columns:1fr auto"><span>Veckan från ${esc(fmt(x.monday))}</span><b>${x.sets} set${x.kg?`, ${kgs(x.kg)}`:""}</b></div>`).join("")}`:""}`;
 };
 function drawChart(){
  const s = $("chart"); if(!s) return;
@@ -1015,17 +1097,18 @@ VIEWS.lag = () => {
   ${isAth() ? athProfile() : `${p.goals.length?`<p class="sample" style="margin:-6px 0 14px">${GOAL_FIRST[p.top]?"Det viktigaste målet avgör vilka extrapass du behåller när alla pass inte ryms i veckan.":"Målet sparas, men ändrar inte vilka pass du får."}</p>`:""}
   <div class="field"><span class="l">Normalt antal gympass per vecka</span><div class="chips">${[null,1,2,3,4,5,6].map(n=>`<button class="chip" data-a="amount" data-v="${n??""}" aria-pressed="${normalNow().n===n}">${n??"Som matchcykeln"}</button>`).join("")}</div><p class="sample" style="margin:0">${normalNow().n===null?"Du får så många pass som matchcykeln ger.":`Högst ${normalNow().n} pass i veckan. När matcherna ligger tätt kan det bli färre.`} En enstaka vecka ändrar du i matchcykeln.</p></div>
   <div class="field"><span class="l">Dagar du kan träna</span><p style="margin:0">${closedText()} <button class="link" data-a="gymSheet">Ändra</button></p></div>`}
+  ${remindField()}
   <div class="field"><span class="l">Hur mycket vill du att övningarna ska varieras mellan träningsveckorna?</span><div class="chips">${Object.entries(VARY).map(([k,[n]])=>`<button class="chip" data-a="prof" data-v="vary:${k}" aria-pressed="${p.vary===k}">${n}</button>`).join("")}</div><p class="sample" style="margin:0">${VARY[p.vary][1]} Passets syfte${isAth()?"":" och matchcykeln"} ändras inte.</p></div>
   <details class="field" data-d="len" ${S.lenOpen?"open":""}><summary>Passlängd: ${lenTypes().every(t=>(p.len[t]||"normal")==="normal")?"normal för alla pass":"egna val"}</summary>
    ${lenTypes().map(t=>`<div class="field" style="margin:10px 0 0"><span class="l">${esc(TYPES[t].name)}</span><div class="chips">${Object.entries(LENS).map(([k,n])=>`<button class="chip" data-a="profLen" data-v="${t}:${k}" aria-pressed="${(p.len[t]||"normal")===k}">${n}</button>`).join("")}</div></div>`).join("")}
    <p class="sample" style="margin:10px 0 0">Kort behåller det viktigaste i passet.</p></details>
  </div><div>
-  ${isAth() ? "" : `<div class="box"><span class="tag">Mina lag</span><h3 style="font:900 28px/1 Archivo;font-variation-settings:'wdth' 70;text-transform:uppercase;margin:10px 0 6px">F15 Testlaget</h3>
+  ${isAth() ? extBox() : `<div class="box"><span class="tag">Mina lag</span><h3 style="font:900 28px/1 Archivo;font-variation-settings:'wdth' 70;text-transform:uppercase;margin:10px 0 6px">F15 Testlaget</h3>
    <p style="margin:0 0 12px;color:var(--mute)">Du delar: antal pass per vecka. Mående och anteckningar delas aldrig.</p>
    <div class="seg"><button data-a="shares" data-v="1" aria-pressed="${p.shares}">Dela med tränaren</button><button data-a="shares" data-v="0" aria-pressed="${!p.shares}">Dela inte</button></div>
    <p><button class="link" data-a="peek">Se vad tränaren ser</button></p></div>`}
   <div class="box soft" style="margin-top:16px"><b>Dina data</b><p style="margin:4px 0 12px;color:var(--mute);font-size:14px">Allt i demon sparas bara i den här webbläsaren.</p>
-   <div class="chips" style="margin-bottom:12px"><button class="chip" data-a="trTest" data-v="rest">Testa tränarens förslag vid låga svar</button>${isAth()?`<button class="chip" data-a="trTest" data-v="lift">Testa en övning som står still</button>`:""}</div>
+   <div class="chips" style="margin-bottom:12px"><button class="chip" data-a="trTest" data-v="rest">Testa tränarens förslag vid låga svar</button>${isAth()?`<button class="chip" data-a="trTest" data-v="lift">Testa en övning som står still</button><button class="chip" data-a="trTest" data-v="feel">Testa frågan om hur det känns</button>`:""}</div>
    ${isAth() ? `<div style="margin-bottom:12px"><button class="chip" data-a="athTestMiss">Testa ett missat pass</button></div>` : `<div class="field"><span class="l">Testa dagar mellan matcherna</span><div class="chips">${[4,7,8,9,10,11,14].map(g=>`<button class="chip" data-a="testGap" data-v="${g}">${g}</button>`).join("")}</div>
    <div style="margin-top:8px"><button class="chip" data-a="testMiss">Testa missade pass</button></div>
    <p class="sample" style="margin:0">Byter ut matcher mot exempel. Återställ demon tar tillbaka dem.</p></div>`}
@@ -1077,7 +1160,7 @@ function extraPass(){
 }
 
 /* ---------- ARK ---------- */
-const SHEETS = {};
+
 SHEETS.intro = () => introSheet();
 SHEETS.xnew = () => extraSheet();
 SHEETS.xtra = () => extraPass();
@@ -1103,7 +1186,7 @@ SHEETS.day = () => {
  <p class="sample">${s.edited?"Dina ändringar gäller bara det här passet.":"Ändringar gäller bara det här passet."}</p>` : s.items.map((it,i)=>`<div class="it"><span class="n">${i+1}</span><div><b>${esc(ex(it.slug).name)}</b><span>${esc(dose(it))}</span></div><span></span></div>`).join("")}
  ${s.notes.map(n=>`<div class="note" style="margin-top:10px">${esc(n)}</div>`).join("")}
  ${s.tip?`<p style="font-size:14px;color:var(--mute)">${esc(s.tip)}</p>`:""}
- ${lg.length?`<p class="done">✓ Loggat: ${esc(lg[0].title)}</p>`:""}
+ ${lg.length?`<p class="done">✓ Loggat: ${esc(lg[0].title)} <button class="link" data-a="logOpen" data-v="${lg[0].id}">Se passet</button></p>`:""}
  <button class="btn pri" style="width:100%;margin-top:10px" data-a="startDay" data-v="${d.date}" ${S.active?"disabled":""}>${S.active?"Ett pass pågår redan":"Starta passet"}</button>
  <button class="btn" style="width:100%;margin-top:8px" data-a="dayCopy">Spara som eget pass</button>` : ""}
  ${extraField(d)}`;
@@ -1232,6 +1315,7 @@ SHEETS.pass = () => {
  <div style="display:grid;gap:8px;margin-top:14px">
   ${!coach?`<button class="btn pri" data-a="startPass" ${S.active?"disabled":""}>${S.active?"Ett pass pågår redan":S.sheet.dirty&&readonly?"Starta med ändringarna":"Starta passet"}</button>`:""}
   ${readonly?`<button class="btn" data-a="copyPass">Spara som mitt eget pass</button>`:`<button class="btn ${coach?"pri":""}" data-a="savePass">${S.sheet.dirty||S.sheet.isNew?"Spara passet":"Inga ändringar"}</button>`}
+  ${!coach&&!readonly&&!S.sheet.isNew?`<button class="btn" data-a="linkPass">Dela med länk</button>`:""}
   ${!readonly&&!S.sheet.isNew?`<button class="btn ghost" data-a="delPass">Ta bort passet</button>`:""}
  </div>`;
 };
@@ -1423,7 +1507,8 @@ function focusView(){
  if(w.finish) return `<div class="focus"><div class="ftop"><button class="x" data-a="unfinish">‹ Tillbaka</button><div class="t">Avsluta passet</div></div>
   <div class="fbody"><div class="fname">Bra jobbat</div><p class="target">${w.items.flatMap(x=>x.log).filter(s=>s.done).length} set klara på ${Math.max(1,Math.round((Date.now()-w.started)/60000))} min.</p>
   <h2>Hur tungt kändes passet?</h2><p style="color:var(--mute);margin-top:-6px">1 mycket lätt · 10 max</p>
-  <div class="rpe">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-a="rpe" data-v="${v}" aria-pressed="${w.rpe===v}">${v}</button>`).join("")}</div></div>
+  <div class="rpe">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-a="rpe" data-v="${v}" aria-pressed="${w.rpe===v}">${v}</button>`).join("")}</div>
+  <label class="hnote" style="margin-top:22px">Anteckning <small>frivilligt, bara du ser den</small><textarea class="in" data-i="wnote" maxlength="500" placeholder="T.ex. bra tryck i knäböjen, lite stel i ryggen">${esc(w.note||"")}</textarea></label></div>
   <div class="fbot"><button class="btn pri" data-a="finish" ${w.rpe?"":"disabled"}>Spara passet</button></div></div>`;
  const done = it.log.filter(s=>s.done).length, curSet = it.log.findIndex(s=>!s.done);
  return `<div class="focus" role="dialog" aria-label="Pass pågår">
@@ -1515,15 +1600,33 @@ function athAccess(next){
  const keep = Object.fromEntries(Object.entries(S.ath.weeks[m].days).filter(([d])=>d>=st)), p = GP.placePasses(openDays(S.ath,m), Object.values(keep), athPrior(S.ath,S.prof,m), keep);
  openWeek(m, {opts:p.options, left:p.left}); showOption(0); renderLayer();
 }
+const readLink = t => GP.readPass(t, s=>!!ex(s), c=>CATS_OK(c));
+const CATS_OK = c => cats().some(k=>k.key===c);
 const ATH = {
  trAns(v){
   const x = insight(); if(!x) return; const opt = v==="no" ? null : x[v]; if(opt?.[2]){ opt[1](); return; }
   const t = S.trainer; t.last = T; t.snooze[x.k] = add(T, x.days||21); if(x.personal) t.met = true;
+  if(x.k==="feel") t.feel = null;
   const msg = opt ? opt[1]() : "Okej, allt är som förut."; save(); render(); if(msg) toast(msg);
  },
+ trFeel(v){ const t = S.trainer; t.asked = T; t.feel = v==="ok"||!v ? null : v; if(!t.feel) t.last = T; save(); render(); if(v==="ok") toast("Bra, då fortsätter vi så."); },
+ remind(v){ S.remind.on = v==="1"; save(); render(); },
+ histAll(){ S.histAll = !S.histAll; render(); },
+ logOpen(v){ S.sheet = {k:"log", id:v}; renderLayer(); },
+ linkPass(){ const prev = S.sheet; if(prev.dirty){ toast("Spara passet först."); return; } S.sheet = {k:"link", pass:copy(prev.ed), prev}; renderLayer(); },
+ linkCopy(){ const t = $("lnk"); t.select(); let ok = false; try{ ok = document.execCommand("copy"); }catch{} if(ok) toast("Länken är kopierad."); else navigator.clipboard?.writeText(t.value).then(()=>toast("Länken är kopierad."), ()=>toast("Markera länken och kopiera den själv.")); },
+ linkTry(){ S.sheet = {k:"imp", pass:readLink(GP.sharePass(TAVLA, S.sheet.pass))}; renderLayer(); },
+ impOpen(){ S.sheet = {k:"imp", pass:null, text:""}; renderLayer(); },
+ impRead(){ const p = readLink(S.sheet.text||""); if(p) S.sheet.pass = p; else S.sheet.err = "Länken gick inte att läsa. Kontrollera att hela länken är med."; renderLayer(); },
+ impSave(){ const p = S.sheet.pass; S.mine = [{id:"p"+Date.now(), note:"", ...p}, ...S.mine]; S.passTab = "mina"; S.view = "pass"; S.sheet = null; save(); render(); toast("Sparat i Mina pass."); },
+ extWhat(v){ const w = toggle([...S.ext.what],v); if(!w.length){ toast("Välj minst en sak, eller sluta dela."); return; } S.ext.what = w; save(); render(); },
+ extStart(){ if(!S.ext.name.trim()){ $("exn").focus(); toast("Skriv vem du vill dela med."); return; } S.ext.since = T; save(); render(); toast("Delningen är på. Du kan sluta när du vill."); },
+ extStop(){ S.ext = {...S.ext, since:null}; save(); render(); toast("Delningen är avslutad."); },
  trStop(v){ S.trainer[v] = null; save(); render(); toast(v==="ease"?"Passen är som vanligt igen.":"Bytet är borttaget."); },
  trTest(v){
-  Object.assign(S.trainer, {snooze:{}, last:null, met:false, ease:null, swap:null});
+  Object.assign(S.trainer, {snooze:{}, last:null, met:false, ease:null, swap:null, feel:null, asked:null});
+  if(v==="feel"){ for(let i=5;i>=0;i--) S.health[add(T,-i)] = {sleep:4, energy:4, rec:4, pain:1}; S.trainer.asked = add(T,-60); for(const k in INSIGHTS) S.trainer.snooze[k] = add(T,1); if(ownHist().length<6) S.ath.from = add(T,-60); }
+  else
   if(v==="rest") for(let i=4;i>=1;i--) S.health[add(T,-i)] = {sleep:2, energy:2, rec:1, pain:2};
   else { for(let i=5;i>=0;i--) S.health[add(T,-i)] = {sleep:4, energy:4, rec:4, pain:1};
    S.hist = S.hist.map(h=>({...h, items:h.items.filter(i=>i.slug!=="knaboj-skivstang")})).concat([42,35,28,21,14,7].map(i=>({id:"tl"+i, date:add(T,-i), type:"strength", label:"Styrka", title:"Styrka", rpe:7, min:40, items:[{slug:"knaboj-skivstang", sets:[{kg:80, reps:5, done:true}]}]}))).sort((a,b)=>a.date<b.date?-1:1); }
@@ -1669,7 +1772,7 @@ const A = {
  rpe(v){ S.active.rpe=+v; renderLayer(); },
  finish(){
   const w = S.active;
-  S.hist.push({...(w.mob?{mob:true}:{}), ...(w.xid?{xid:w.xid}:{}), id:w.id, date:w.date||T, type:w.type, label:w.label, title:w.title, rpe:w.rpe, min:Math.max(1,Math.round((Date.now()-w.started)/60000)), items:w.items.map(i=>({slug:i.slug, sets:i.log.map(s=>({kg:parseFloat(s.kg)||0, reps:+s.reps||0, done:s.done}))}))});
+  S.hist.push({...(w.mob?{mob:true}:{}), ...(w.xid?{xid:w.xid}:{}), id:w.id, date:w.date||T, type:w.type, label:w.label, title:w.title, rpe:w.rpe, ...(w.note?.trim()?{note:w.note.trim()}:{}), min:Math.max(1,Math.round((Date.now()-w.started)/60000)), items:w.items.map(i=>({slug:i.slug, sets:i.log.map(s=>({kg:parseFloat(s.kg)||0, reps:+s.reps||0, done:s.done}))}))});
   S.active=null; S.rest=null; save(); render(); toast("Passet är sparat. Det syns i Utveckling.");
  },
  passTab(v){ S.passTab=v; render(); },
@@ -1781,7 +1884,7 @@ const A = {
  xDel(){ const x=S.extra.find(e=>e.id===S.sheet.id); S.extra=S.extra.filter(e=>e!==x); S.sheet={k:"day", date:x.date}; save(); render(); toast("Extrapasset är borttaget."); },
  xStart(){ const x=S.extra.find(e=>e.id===S.sheet.id); S.active={...toWorkout(x.name, x.type, "Extra", x.items), xid:x.id, open:true, cur:0, date:x.date}; S.sheet=null; save(); render(); },
  ...ATH,
- reset(){ try{ ["role","plan","prof","tweak","dayEdit","extra","ath","trainer","well","health","inj","rehab","hist","mine","coach","active"].forEach(k=>localStorage.removeItem("gpA:"+k)); }catch{} location.reload(); }
+ reset(){ try{ ["role","plan","prof","tweak","dayEdit","extra","ath","trainer","remind","ext","well","health","inj","rehab","hist","mine","coach","active"].forEach(k=>localStorage.removeItem("gpA:"+k)); }catch{} location.reload(); }
 };
 document.addEventListener("click", e => {
  const b = e.target.closest("[data-a]"); if(!b) return;
@@ -1793,6 +1896,11 @@ document.addEventListener("input", e => {
  if(k==="bankQ"){ S.bankQ=v; const l=$("banklist"); if(l) l.innerHTML = (S.sheet&&S.sheet.k==="pick") ? bankList(true) : `<p style="margin:0 0 6px;color:var(--mute)">${v?"Sökresultat":esc(BANK.find(x=>x.key===S.bankCat).dose)}</p>`+bankList(false); return; }
  if(k==="ath.limits"){ if(S.sheet?.k==="intro") S.sheet.d.limits=v; else { S.ath.limits=v; save(); } return; }
  if(k==="prof.name"){ S.prof.name=v; save(); return; }
+ if(k==="wnote"){ S.active.note=v; save(); return; }
+ if(k==="lnote"){ const x=S.hist.find(y=>y.id===S.sheet.id); if(v.trim()) x.note=v; else delete x.note; save(); return; }
+ if(k==="rtime"){ if(v){ S.remind.time=v; save(); } return; }
+ if(k==="extname"){ S.ext.name=v; save(); return; }
+ if(k==="imp"){ S.sheet.text=v; return; }
  if(k==="hnote"){ S.health[T]={...(S.health[T]||{}), note:v}; save(); return; }
  if(k==="injnote"){ S.sheet.note=v; return; }
  if(k.startsWith("injrem.")){ const x=S.inj.find(i=>i.id===k.slice(7)); if(x && v){ x.remind=v; save(); } return; }

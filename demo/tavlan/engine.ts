@@ -6,4 +6,5 @@ export {
 export { seededRandom, VARIATION } from "@/lib/variation";
 export { normalAt, setNormal, setWeek, weekChoiceAt } from "@/lib/training-amount";
 export { PASS_TYPES, placePasses, remainingCount, replanWeek, suggestWeek } from "@/lib/athlete-week";
-export { afterPattern, dayScore, frequency, liftTrend, neglected, wellTrend } from "@/lib/coach";
+export { afterPattern, askFeeling, dayScore, frequency, liftTrend, neglected, volumeJump, weekVolume, wellTrend } from "@/lib/coach";
+export { readPass, sharePass } from "@/lib/share-pass";

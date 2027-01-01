@@ -142,3 +142,29 @@ export function afterPattern<T extends string>(health: Health, passes: { date: s
   }
   return found && { type: found.type, n: found.n };
 }
+
+export type Work = { date: string; sets: number; kg: number };
+/** Gjorda set och lyfta kilo per vecka, äldst först. Den sista veckan är den som pågår. */
+export function weekVolume(work: Work[], today: string, weeks: number): { monday: string; sets: number; kg: number }[] {
+  const now = weekStartISO(today);
+  return Array.from({ length: weeks }, (_, i) => {
+    const monday = addDays(now, -7 * (weeks - 1 - i));
+    const own = work.filter((w) => weekStartISO(w.date) === monday);
+    return { monday, sets: own.reduce((a, w) => a + w.sets, 0), kg: own.reduce((a, w) => a + w.kg, 0) };
+  });
+}
+
+/** När de två senaste hela veckorna har klart fler set än de fyra före. Alla sex veckorna måste ha loggade set. */
+export function volumeJump(work: Work[], today: string): { before: number; now: number } | null {
+  const w = weekVolume(work, today, 7).slice(0, 6).map((x) => x.sets);
+  if (w.some((n) => n === 0)) return null;
+  const before = mean(w.slice(0, 4));
+  const now = mean(w.slice(4));
+  return now >= before * 1.4 && Math.min(...w.slice(4)) > before * 1.2 ? { before: Math.round(before), now: Math.round(now) } : null;
+}
+
+/** Frågan om hur träningen känns ställs sällan: minst tre veckor mellan gångerna och minst sex pass däremellan. */
+export function askFeeling(dates: string[], since: string, lastAsked: string | null, today: string): boolean {
+  const from = lastAsked ?? since;
+  return daysBetween(from, today) >= 21 && dates.filter((d) => d >= from && d <= today).length >= 6;
+}

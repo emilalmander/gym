@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterPattern, dayScore, frequency, liftTrend, neglected, wellTrend, type Health, type Lift } from "@/lib/coach";
+import { afterPattern, askFeeling, dayScore, frequency, liftTrend, neglected, volumeJump, weekVolume, wellTrend, type Health, type Lift } from "@/lib/coach";
 import { restInstead, savedWith, showPlan, type Facts } from "@/lib/cycle-choice";
 import { addDays } from "@/lib/dates";
 import { NO_LIMIT, setNormal } from "@/lib/training-amount";
@@ -88,4 +88,23 @@ it("vila i stället för ett extrapass ändrar bara den dagen", () => {
     const after = showPlan(d(1), 9, f, savedWith(restInstead(now, extra.date)!, 0));
     after.forEach((x, i) => expect(x.label).toBe(x.date === extra.date ? "Vila" : before[i].label));
   }
+});
+
+describe("volym och känsla", () => {
+  const work = (...sets: number[]) => sets.map((n, i) => ({ date: ago(7 * (sets.length - i)), sets: n, kg: n * 100 }));
+  it("räknar set och kilo per vecka", () => {
+    expect(weekVolume([...work(10, 20), { date: T, sets: 5, kg: 50 }], T, 3).map((w) => [w.sets, w.kg])).toEqual([[10, 1000], [20, 2000], [5, 50]]);
+  });
+  it("ser en tydlig ökning, men inte en enstaka vecka eller luckor", () => {
+    expect(volumeJump(work(20, 20, 20, 20, 30, 32), T)).toEqual({ before: 20, now: 31 });
+    expect(volumeJump(work(20, 20, 20, 20, 20, 40), T)).toBeNull();
+    expect(volumeJump(work(20, 0, 20, 20, 30, 32), T)).toBeNull();
+  });
+  it("frågar sällan", () => {
+    const dates = [20, 17, 14, 10, 7, 3].map(ago);
+    expect(askFeeling(dates, ago(21), null, T)).toBe(true);
+    expect(askFeeling(dates, ago(20), null, T)).toBe(false);
+    expect(askFeeling(dates, ago(60), ago(10), T)).toBe(false);
+    expect(askFeeling(dates.slice(1), ago(21), null, T)).toBe(false);
+  });
 });
